@@ -52,6 +52,7 @@ from a time that happened.
 | 2026-11-28 | Signed out every few hours | Blackboard re-issues a sliding session cookie on every call; the tool discarded it and re-read Chrome's stale copy | One sliding session per process (`ug.session`), re-issued cookies absorbed, 40-min heartbeat; 2 tests |
 | 2026-11-28 | Reopening the app after a long gap meant a manual Log in | The app's server stops with the tab, losing the live session | `silent_login()` lets Chrome re-auth in a background tab, then retries once; cooldown stops tab loops; 2 tests |
 | 2026-11-27 | Course colours reshuffled | All-digit JSON keys reorder in JS | `check_rules` rejects them; test |
+| 2026-11-29 | Opening Duely flashed a dark Chrome window for a few seconds | The background sign-in ran in a visible window, every start (the session was only in memory) | Browser launched hidden with no window, page minimized over DevTools (0 frames on screen, measured); session saved to a user-only file and reused for its ~3 h life, deleted when rejected; 3 tests |
 
 Proof the tests work: with bugs 1 and 2 put back into a copy of the code, 4 tests fail.
 

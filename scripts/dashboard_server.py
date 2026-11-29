@@ -205,6 +205,20 @@ def _close_tabs(tab_ids: set) -> None:
         pass                            # a tab left open is untidy, never harmful
 
 
+def keep_session(bb) -> None:
+    """Profile mode: save the (slid-forward) session so the next start needs no browser."""
+    if bb is not None and ug.auth_mode() == "profile":
+        import browser_auth
+        browser_auth.remember(bb.cookie)
+
+
+def drop_session() -> None:
+    """Profile mode: Blackboard rejected the session, so the saved copy is useless."""
+    if ug.auth_mode() == "profile":
+        import browser_auth
+        browser_auth.forget()
+
+
 def silent_login() -> bool:
     """Open Blackboard in a background Chrome tab and wait for a usable session.
 
@@ -506,6 +520,8 @@ class State:
         except SystemExit as err:
             # Signed out: let Chrome sign in again by itself, then try once more. This is
             # what makes opening the app after a few days just work, with nothing to click.
+            if is_signed_out(err):
+                drop_session()
             if is_signed_out(err) and silent_login():
                 raw = dd.collect(previous=self.raw, force_contents=force_contents)
             elif is_signed_out(err):
@@ -515,6 +531,7 @@ class State:
             else:
                 raise
         self.auth = {"signed_out": False, "since": None}
+        keep_session(ug._LIVE)
         CACHE.parent.mkdir(parents=True, exist_ok=True)
         tmp = CACHE.with_suffix(f".{os.getpid()}.tmp")   # write then rename: never a half-written cache
         tmp.write_text(json.dumps(raw))
@@ -872,8 +889,10 @@ def main() -> None:
                 continue
             try:
                 bb.me()                      # slides BbRouter's expiry forward
+                keep_session(bb)
             except Exception as err:         # noqa: BLE001
                 if is_signed_out(err):
+                    drop_session()
                     state.auth = {"signed_out": True, "since": datetime.now(timezone.utc).isoformat()}
     threading.Thread(target=heartbeat, daemon=True).start()
 

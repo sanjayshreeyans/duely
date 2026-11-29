@@ -134,7 +134,7 @@ def test_command_uses_own_profile_and_nothing_evasive(monkeypatch, tmp_path):
     exe = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
     assert ba.browser_command(exe, tmp_path, visible=True)[0] == exe
     bg = ba.browser_command(exe, tmp_path, visible=False)
-    assert bg[:5] == ["open", "-g", "-n", "-a", "/Applications/Google Chrome.app"] and bg[5] == "--args"
+    assert bg[:6] == ["open", "-j", "-g", "-n", "-a", "/Applications/Google Chrome.app"] and bg[6] == "--args"
 
 
 # --- the session cookie ----------------------------------------------------------------------
@@ -438,7 +438,7 @@ def test_sign_in_that_blackboard_does_not_recognise_is_rejected(monkeypatch, tmp
     monkeypatch.setattr(_ba, "app_home", lambda: tmp_path)
     monkeypatch.setattr(_ba, "_launch", lambda cmd, visible: object())
     monkeypatch.setattr(_ba, "read_devtools_port", lambda *a, **k: (9222, "/devtools/browser/x"))
-    monkeypatch.setattr(_ba, "CDP", lambda *a: object())
+    monkeypatch.setattr(_ba, "CDP", lambda *a: type("C", (), {"call": lambda self, *a: {}, "close": lambda self: None})())
     def fake_wait(cdp, timeout, check=None):      # the visitor cookie never gets confirmed
         h = "BbRouter=expires:9999999999,id:x"
         return h if check is None or check(h) else None
@@ -687,3 +687,41 @@ time.sleep(60)
     assert took < 4.5, f"closed {took:.1f}s after start (arrival at ~0.6s)"
     assert (tmp_path / "done-page").read_text().endswith("/signed-in")
     assert not (tmp_path / "running").exists(), "the window was closed politely (SIGTERM)"
+
+
+
+def test_background_browser_starts_without_a_window_and_opens_minimized():
+    cmd = ba.browser_command("/x/chrome", Path("/p"), visible=False)
+    assert "--no-startup-window" in cmd and not any(c.startswith("--app=") for c in cmd)
+    assert any(c.startswith("--app=") for c in ba.browser_command("/x/chrome", Path("/p"), visible=True, debug=False))
+    calls = []
+    class C:
+        def call(self, method, params=None):
+            calls.append(params)
+            if "windowState" in params and len(calls) == 1 and C.old:
+                raise ba.CDPError("unknown parameter")        # an older browser
+            return {}
+    C.old = False
+    ba._open_minimized(C(), "https://x/")
+    assert calls == [{"url": "https://x/", "newWindow": True, "background": True, "windowState": "minimized"}]
+    calls.clear(); C.old = True
+    ba._open_minimized(C(), "https://x/")
+    assert calls[-1] == {"url": "https://x/", "newWindow": True, "background": True}
+
+
+def test_saved_session_is_private_reused_and_dropped(monkeypatch):
+    import os, stat
+    live = f"BbRouter=expires:{int(time.time()) + 3600},id:abc; JSESSIONID=1"
+    dead = f"BbRouter=expires:{int(time.time()) - 60},id:abc"
+    ba.remember(live)
+    f = ba._session_file()
+    assert stat.S_IMODE(os.stat(f).st_mode) == 0o600, "only this user can read it"
+    monkeypatch.setattr(ba, "sign_in", lambda **k: pytest.fail("must not open a browser"))
+    assert ba.cookie_header(launch=True) == live, "a new run reuses the saved session"
+    ba._CACHED = None
+    ba.remember(dead)
+    assert ba._recall() is None and not f.exists(), "an expired one is deleted"
+    ba.remember(live)
+    ba._CACHED = None
+    monkeypatch.setattr(ba, "_last_attempt", time.time())        # no new attempt allowed
+    assert ba.cookie_header(launch=True, fresh=True) is None and not f.exists(), "sign-out deletes it"

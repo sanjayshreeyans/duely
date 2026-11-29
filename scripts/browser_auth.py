@@ -19,8 +19,13 @@ This code only ever *reads* the result: once the profile holds a Blackboard sess
 asks the browser, over the Chrome DevTools Protocol, for the learn.uark.edu cookies,
 builds a Cookie header in memory, and closes the browser process it started. It does
 not type anything, run headless, change the user agent, turn off browser security, or
-touch the identity provider's cookies. Cookie values are never printed, logged or
-written to disk by this module.
+touch the identity provider's cookies. Cookie values are never printed or logged.
+The Blackboard session (learn.uark.edu cookies only, ~3 h, sliding) is kept in
+<app home>/session, readable only by this user, so restarting within its lifetime needs no
+browser; it is deleted on sign-out and as soon as Blackboard rejects it.
+
+The background step runs the browser launched hidden with no window (macOS `open -j` plus
+--no-startup-window); the page opens in a minimized background window over DevTools.
 
     GRADEBOOK_AUTH=profile uv run uark_grades.py     # use this mode
     GRADEBOOK_HOME=/some/folder                      # where the profile lives (optional)
@@ -92,6 +97,46 @@ def profile_dir() -> Path:
 def _marker() -> Path:
     """Holds only the time of the last successful sign-in. No cookie, no account name."""
     return app_home() / "last-sign-in"
+
+
+def _session_file() -> Path:
+    return app_home() / "session"
+
+
+def remember(header: str) -> None:
+    """Keep the Blackboard session (learn.uark.edu cookies only) in a file only this user can
+    read, so the next start within its lifetime needs no browser at all. Replaced on every
+    sign-in and fetch (the session slides forward), deleted on sign-out or once rejected."""
+    f = _session_file()
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(f".session.{os.getpid()}.tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as out:
+            out.write(json.dumps({"cookie": header, "saved": int(time.time())}))
+        os.replace(tmp, f)
+    except OSError:
+        pass                                     # only a convenience: never fail over it
+
+
+def forget() -> None:
+    """Delete the saved session (signed out, or Blackboard no longer accepts it)."""
+    try:
+        _session_file().unlink()
+    except OSError:
+        pass
+
+
+def _recall() -> str | None:
+    """The saved session, if its BbRouter is still live; an expired one is deleted."""
+    try:
+        header = json.loads(_session_file().read_text()).get("cookie") or ""
+    except (OSError, ValueError, AttributeError):
+        return None
+    if header and bbrouter_expires(_bbrouter(header)) > time.time() + MARGIN_S:
+        return header
+    forget()
+    return None
 
 
 def has_signed_in_before() -> bool:
@@ -376,11 +421,16 @@ def browser_command(exe: str, profile: Path, visible: bool, debug: bool = True, 
             # A small window with no tabs or toolbar. Otherwise stock Chrome: no features
             # switched off. (Turning off MediaRouter & co. was tried and is suspected of
             # breaking phone passkeys, which need Chrome's nearby-device support.)
-            "--window-size=520,760", f"--app={url or SSO_URL}"]
+            *(["--window-size=520,760", f"--app={url or SSO_URL}"] if visible
+              # background: no window at start; background_session opens the page minimized
+              else ["--no-startup-window"])]
     bundle = _mac_bundle(exe) if sys.platform == "darwin" else None
     if bundle and not visible:
         # -n: a new instance even if the student's own copy of this browser is running.
-        return ["open", "-g", "-n", "-a", bundle, "--args", *args]
+        # -j -g: launched hidden, without focus. With --no-startup-window there is no window
+        # at launch, so macOS keeps the whole app hidden: measured 2026-11-29, 0 frames on
+        # screen (vs the full 520x760 window before, and a 0.3 s flash when only minimized).
+        return ["open", "-j", "-g", "-n", "-a", bundle, "--args", *args]
     return [exe, *args]
 
 
@@ -622,6 +672,18 @@ def human_sign_in(exe: str, profile: Path, timeout: float, poll_s: float = 0.25,
     return False
 
 
+def _open_minimized(cdp, url: str) -> None:
+    """Open `url` in a new background window that starts minimized: the background step's
+    page. On macOS the app was launched hidden, so nothing shows at all; minimized is the
+    fallback if it ever un-hides (macOS pulls off-screen windows back onto the screen, so
+    that doesn't work). Older browsers without windowState get a normal background window."""
+    params = {"url": url, "newWindow": True, "background": True}
+    try:
+        cdp.call("Target.createTarget", {**params, "windowState": "minimized"})
+    except CDPError:
+        cdp.call("Target.createTarget", params)
+
+
 def background_session(exe: str, profile: Path, timeout: float) -> str | None:
     """Get a Blackboard session without the student: open the university sign-in link in
     the background; the profile's remembered Microsoft sign-in completes it (about 3 s).
@@ -639,6 +701,7 @@ def background_session(exe: str, profile: Path, timeout: float) -> str | None:
         port = read_devtools_port(profile, timeout=min(30.0, timeout))
         if port:
             cdp = CDP(*port)
+            _open_minimized(cdp, SSO_URL)
             left = max(0.0, timeout - (time.monotonic() - started))
             header = wait_until_signed_in(cdp, timeout=left, check=confirmed)
     except (CDPError, OSError):
@@ -678,6 +741,7 @@ def sign_in(visible: bool = True, timeout: float | None = None, after_human=None
         header = background_session(exe, profile, BACKGROUND_WAIT_S if visible or timeout is None else timeout)
         if header:
             _CACHED = header
+            remember(header)
             app_home().mkdir(parents=True, exist_ok=True)
             _marker().write_text(str(int(time.time())))
         return header
@@ -852,9 +916,12 @@ def cookie_header(launch: bool = True, fresh: bool = False) -> str | None:
     global _CACHED
     if fresh:
         _CACHED = None
+        forget()
     if _CACHED and bbrouter_expires(_bbrouter(_CACHED)) > time.time() + MARGIN_S:
         return _CACHED
-    _CACHED = None
+    _CACHED = _recall()                          # saved by an earlier run, still live?
+    if _CACHED:
+        return _CACHED
     if not launch or time.time() - _last_attempt < RETRY_COOLDOWN_S:
         return None
     return sign_in(visible=not has_signed_in_before())
