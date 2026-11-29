@@ -72,48 +72,45 @@ Click an alert to open that item in Blackboard.
 
 ## A look inside
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/media/2-graded-and-due.png" alt="What has been graded and what is due next">
-      <p align="center"><b>What's been graded and what's due next</b></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/media/3-weighted.png" alt="Grades weighted by the syllabus categories">
-      <p align="center"><b>Weighted the way your syllabus says</b></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/media/4-what-if.png" alt="What-if grades: change any score and see the effect">
-      <p align="center"><b>See what any score would do to your grade</b></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/media/5-due-two-weeks.png" alt="Everything due in the next two weeks">
-      <p align="center"><b>Everything due in the next two weeks</b></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/media/6-calendar.png" alt="Every deadline on one calendar">
-      <p align="center"><b>Every deadline on one calendar</b></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/media/7-announcements.png" alt="Every announcement in one inbox; click a date to add it to your due list">
-      <p align="center"><b>Every announcement in one inbox. Click a date to add it</b></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/media/10-add-your-own.png" alt="Add your own due items with the + on any day">
-      <p align="center"><b>Add your own: a + on every day</b></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/media/11-alerts.png" alt="Alerts for new grades, deadlines and announcements">
-      <p align="center"><b>Alerts that answer the question</b></p>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/media/2-graded-and-due.png" width="100%" alt="What has been graded and what is due next">
+  <br><b>What's been graded and what's due next</b>
+</p>
+
+<p align="center">
+  <img src="docs/media/3-weighted.png" width="100%" alt="Grades weighted by the syllabus categories">
+  <br><b>Weighted the way your syllabus says</b>
+</p>
+
+<p align="center">
+  <img src="docs/media/4-what-if.png" width="100%" alt="What-if grades: change any score and see the effect">
+  <br><b>See what any score would do to your grade</b>
+</p>
+
+<p align="center">
+  <img src="docs/media/5-due-two-weeks.png" width="100%" alt="Everything due in the next two weeks">
+  <br><b>Everything due in the next two weeks</b>
+</p>
+
+<p align="center">
+  <img src="docs/media/6-calendar.png" width="100%" alt="Every deadline on one calendar">
+  <br><b>Every deadline on one calendar</b>
+</p>
+
+<p align="center">
+  <img src="docs/media/7-announcements.png" width="100%" alt="Every announcement in one inbox; click a date to add it to your due list">
+  <br><b>Every announcement in one inbox. Click a date to add it</b>
+</p>
+
+<p align="center">
+  <img src="docs/media/10-add-your-own.png" width="100%" alt="Add your own due items with the + on any day">
+  <br><b>Add your own: a + on every day</b>
+</p>
+
+<p align="center">
+  <img src="docs/media/11-alerts.png" width="100%" alt="Alerts for new grades, deadlines and announcements">
+  <br><b>Alerts that answer the question</b>
+</p>
 
 <p align="center">
   <img src="docs/media/8-dark-mode.jpg" width="900" alt="Duely in dark mode">
