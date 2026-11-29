@@ -1,0 +1,8 @@
+{
+  "size": [1920, 1080],
+  "style": "soft painterly landscape illustration, hazy morning light, muted sage green, olive and lavender-grey palette, airy and calm",
+  "plates": [
+    {"id": "bluffs", "role": "ground", "aspect": "16:9",
+     "prompt": "a wide river valley in the Ozark mountains seen from the valley floor, tall weathered limestone bluffs rising on the far left and far right edges of the frame, lush green trees and shrubs at the base of both bluffs, a misty distant gorge in the middle, the large centre and the whole upper half left completely plain pale off-white sky fading into mist, nothing else in the picture"}
+  ]
+}

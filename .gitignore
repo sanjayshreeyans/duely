@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+*.tmp
+# generated plates are large and can be remade from assets/plates.json (codex-images)
+assets/gen/*.png
+dist/

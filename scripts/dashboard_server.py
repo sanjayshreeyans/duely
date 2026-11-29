@@ -1,0 +1,711 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pycryptodome>=3.20", "pypdf==7.1.1"]
+# ///
+"""Local grades dashboard for uark-grades. Runs only on this computer (127.0.0.1), macOS or Windows.
+
+    cd "<semester folder>"            # the folder that holds uark_weights.json
+    uv run ~/.agents/skills/uark-grades/scripts/dashboard_server.py
+    open http://127.0.0.1:8787
+
+HTTP API (the page uses it; agents can too):
+    GET  /api/data            current view (grades weighted by the syllabus, due, announcements)
+    POST /api/refresh         fetch fresh data (grades/announcements always; course outlines
+                              only when older than 6 h). ?course_id=_123_1 also refetches that
+                              course's outline now.
+    GET  /api/weights         the weights file as JSON
+    PUT  /api/weights         replace the weights file (validated first; 400 + problems if bad)
+    GET  /api/feedback?course_id=..&column_id=..   grader comments on one item
+    POST /api/whatif {key, scores, added}  your grade with hypothetical scores (never stored)
+POST /api/restart          restart this server on the newest committed code (git HEAD)
+GET  /api/hello?tab=ID, POST /api/bye   tab presence; with APP_AUTOQUIT=1 the server stops
+                          a few seconds after the last dashboard tab closes (the Dock app)
+PUT  /api/done {key, done}  mark an item done yourself (key = course|item|due_local), or undo
+PUT  /api/ack {key}       dismiss one "New" tag (the page does this when you hover it)
+    GET  /api/sql?q=SELECT ...  read-only query on the history database (see grades_db.py)
+
+The Blackboard cookie is read from Chrome on each refresh and kept in memory only.
+The last fetched data is cached in raw.json in platform_utils.cache_dir() (on macOS
+~/.cache/uark-grades) so the page opens instantly; delete that file to clear it.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+import os
+from datetime import datetime, timezone
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import urllib.parse
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import dashboard_data as dd  # noqa: E402
+import grades_db as gdb  # noqa: E402
+import syllabus_audit as sa  # noqa: E402
+import health  # noqa: E402
+import autoupdate  # noqa: E402
+
+AUTO: "autoupdate.AutoUpdater | None" = None   # set in main(); None while tests import this module
+import platform_utils as pu  # noqa: E402
+import uark_grades as ug  # noqa: E402
+
+CACHE = pu.cache_dir() / "raw.json"
+# Several servers may run at once (the Dock app on 8787, a dev copy on 8788). They share the
+# cache and the database, so a file lock makes sure only one of them talks to Blackboard at
+# a time, and the cooldown is measured from the shared cache, not per process.
+FETCH_LOCK = CACHE.with_name("fetch.lock")
+MEM_LIMIT_MB = 800
+# Blackboard's idle timeout is 3 h and every call resets it, so one cheap call well inside
+# that window keeps the session alive for as long as this server runs.
+HEARTBEAT_MIN = 40
+# Silent sign-in: when the session has gone, ask Chrome to open Blackboard in a background
+# tab and let it do its own normal SSO. Your university sign-in is remembered for ~90 days,
+# so no password is typed and nothing is automated except opening a page you already use.
+# We only read the result out of Chrome's cookie store, exactly as on any other run.
+SILENT_LOGIN_WAIT_S = 30
+SILENT_LOGIN_COOLDOWN_S = 120
+_last_silent = 0.0        # a dashboard server never needs this much; above it, something leaks
+BB_ID = __import__("re").compile(r"_\d+_\d+")   # Blackboard ids look like _525454_1
+COOLDOWN_S = 60   # a Refresh within this many seconds of the last fetch reuses it
+PAGE = HERE / "dashboard.html"
+ASSETS = HERE.parent / "assets"
+
+
+LOGIN_URL = "https://learn.uark.edu/"
+
+
+@contextlib.contextmanager
+def fetch_lock():
+    """Cross-process lock: only one dashboard server fetches from Blackboard at a time."""
+    with pu.file_lock(FETCH_LOCK):          # released when the file closes, even on a crash
+        yield
+
+
+def code_version(latest: bool = False) -> str:
+    """The committed version of this skill (git HEAD). Only committed code counts as a new
+    version: commits happen after the tests pass, so a half-finished edit never shows up
+    as an update.
+
+    An installed release (unpacked by updater.py) has a VERSION file and no git: it is that
+    version, and the newest one is whatever <home>/current.txt points at."""
+    release = HERE.parent / "VERSION"
+    if release.exists():
+        if latest:
+            try:
+                return (pu.app_home() / "current.txt").read_text().strip() or release.read_text().strip()
+            except OSError:
+                pass
+        return release.read_text().strip()
+    try:
+        out = subprocess.run(["git", "-C", str(HERE.parent), "rev-parse", "--short", "HEAD"],
+                             capture_output=True, text=True, timeout=5)
+        return out.stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+SERVER = {"pid": os.getpid(), "port": None, "mode": "dev", "started": time.time(),
+          "version": code_version()}
+_latest = {"at": 0.0, "v": SERVER["version"]}
+
+
+def latest_version() -> str:
+    """git HEAD, checked at most every 10 s (every open tab asks every 5 s)."""
+    if time.time() - _latest["at"] > 10:
+        _latest.update(at=time.time(), v=code_version(latest=True))
+    return _latest["v"]
+
+
+def rss_mb() -> float:
+    """Current memory of this process in MB (no extra packages; see platform_utils)."""
+    return pu.process_rss_mb()
+
+
+def restart_argv() -> list[str]:
+    """The command that starts this server again, through run.py when that started it."""
+    entry = os.environ.get("GRADEBOOK_RUN")
+    argv = [sys.executable, entry, *sys.argv[1:]] if entry and Path(entry).is_file() else [sys.executable, *sys.argv]
+    if pu.is_windows():          # Windows execv joins arguments with spaces: quote each one
+        argv = [subprocess.list2cmdline([a]) for a in argv]
+    return argv
+
+
+def server_info() -> dict:
+    return {**SERVER, "rss_mb": round(rss_mb(), 1), "mem_limit_mb": MEM_LIMIT_MB,
+            "threads": threading.active_count(), "uptime_min": round((time.time() - SERVER["started"]) / 60, 1)}
+
+
+def _chrome_tabs() -> dict[str, str]:
+    """{tab id: url} for every open Chrome tab, or {} if Chrome isn't running or macOS
+    hasn't been told this app may control it. Never launches Chrome just to look."""
+    if not pu.process_running("Google Chrome"):
+        return {}
+    script = ('tell application "Google Chrome"\n'
+              ' set out to ""\n repeat with w in windows\n repeat with t in tabs of w\n'
+              '  set out to out & (id of t) & "\t" & (URL of t) & linefeed\n'
+              ' end repeat\n end repeat\n return out\nend tell')
+    try:
+        r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    if r.returncode != 0:
+        return {}                      # permission not granted: leave tabs alone
+    out = {}
+    for line in r.stdout.splitlines():
+        tab_id, _, url = line.partition("\t")
+        if tab_id.strip():
+            out[tab_id.strip()] = url
+    return out
+
+
+def _close_tabs(tab_ids: set) -> None:
+    """Close exactly these tabs. Only ever called with tabs this process opened."""
+    if not tab_ids:
+        return
+    wanted = "{" + ", ".join(f'"{i}"' for i in sorted(tab_ids)) + "}"
+    script = ('tell application "Google Chrome"\n'
+              f' set doomed to {wanted}\n'
+              ' repeat with w in windows\n'
+              '  repeat with i from (count of tabs of w) to 1 by -1\n'
+              '   if ((id of tab i of w) as string) is in doomed then close tab i of w\n'
+              '  end repeat\n end repeat\nend tell')
+    try:
+        subprocess.run(["osascript", "-e", script], capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        pass                            # a tab left open is untidy, never harmful
+
+
+def silent_login() -> bool:
+    """Open Blackboard in a background Chrome tab and wait for a usable session.
+
+    Returns True once Chrome has a live Blackboard session again. Never types anything
+    and never touches the sign-in itself: Chrome does what it always does. With
+    GRADEBOOK_AUTH=profile it uses browser_auth's own browser profile instead.
+    """
+    global _last_silent
+    if time.time() - _last_silent < SILENT_LOGIN_COOLDOWN_S:
+        return False                      # don't reopen tabs in a loop
+    _last_silent = time.time()
+    if ug.auth_mode() == "profile":
+        # GRADEBOOK_AUTH=profile: no `open`, no `osascript`, no personal Chrome. browser_auth
+        # starts its own browser on its own profile (in the background once it has signed in
+        # before, visibly the first time), waits for the session and closes that browser.
+        import browser_auth
+        if not browser_auth.has_signed_in_before() or browser_auth.signing_in():
+            return False                  # first sign-in is the student's, via the Log in button
+        try:
+            if browser_auth.sign_in(visible=False) and ug.session(force_new=True).alive(margin_s=300):
+                print("Signed back in to Blackboard by itself.", flush=True)
+                return True
+        except SystemExit:
+            pass
+        except Exception:                 # noqa: BLE001
+            pass
+        return False
+    before = set(_chrome_tabs())        # so we only ever close the tab we open
+    try:
+        # -g: background, so it never steals what you are doing. -a: the browser whose
+        # session we read. No URL of ours, no parameters, just Blackboard's front door.
+        subprocess.Popen(["open", "-g", "-a", "Google Chrome", "https://learn.uark.edu/"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return False
+    deadline = time.time() + SILENT_LOGIN_WAIT_S
+    while time.time() < deadline:
+        time.sleep(2)
+        try:
+            if ug.session(force_new=True).alive(margin_s=300):
+                # tidy up: close only Blackboard tabs that appeared since we asked, so a
+                # Blackboard tab you had open yourself is never touched.
+                _close_tabs({i for i, url in _chrome_tabs().items()
+                             if i not in before and url.startswith("https://learn.uark.edu")})
+                print("Signed back in to Blackboard by itself.", flush=True)
+                return True
+        except SystemExit:
+            continue                      # still signed out; Chrome may still be working
+        except Exception:                 # noqa: BLE001
+            return False
+    return False
+
+
+class Presence:
+    """Open dashboard tabs, for the Dock app (APP_AUTOQUIT=1): the server stops a few
+    seconds after the last tab closes. Each tab says hello every 5 s and bye on close.
+    A tab silent for 150 s (background tabs slow their timers) counts as gone; if no tab
+    ever opens, the server stops after 120 s."""
+
+    def __init__(self) -> None:
+        self.tabs: dict[str, float] = {}
+        self.ever, self.last_gone, self.started = False, 0.0, time.time()
+        self.lock = threading.Lock()
+
+    def hello(self, tab: str) -> None:
+        with self.lock:
+            self.tabs[tab] = time.time()
+            self.ever = True
+
+    def bye(self, tab: str) -> None:
+        with self.lock:
+            self.tabs.pop(tab, None)
+            self.last_gone = time.time()
+
+    def should_quit(self, now: float | None = None) -> bool:
+        now = now or time.time()
+        with self.lock:
+            for t, seen in list(self.tabs.items()):
+                if now - seen > 150:
+                    del self.tabs[t]
+                    self.last_gone = now
+            if self.tabs:
+                return False
+            if not self.ever:
+                return now - self.started > 120
+            return now - self.last_gone > 4
+
+
+PRESENCE = Presence()
+TAB_ID = __import__("re").compile(r"[a-z0-9]{4,24}")
+
+
+def is_signed_out(err: BaseException) -> bool:
+    text = str(getattr(err, "code", "") or err).lower()
+    return "signed out" in text or "no learn.uark.edu cookies" in text
+
+
+class State:
+    def __init__(self, weights: Path) -> None:
+        self.weights = weights
+        self.lock = threading.Lock()
+        self.raw = json.loads(CACHE.read_text()) if CACHE.exists() else None
+        self._mtime = CACHE.stat().st_mtime if CACHE.exists() else 0.0
+        self.last_fetch: float | None = None   # monotonic time of the last real fetch
+        # Set when Blackboard rejects the Chrome cookie; cleared by the next good fetch.
+        # The page shows a "Log in" banner while it is set.
+        self.auth = {"signed_out": False, "since": None}
+
+    def rules(self) -> dict:
+        return dd.load_rules(self.weights)
+
+    def _reload_if_newer(self) -> None:
+        """Another server fetched and wrote the shared cache: use its data."""
+        try:
+            m = CACHE.stat().st_mtime
+        except FileNotFoundError:
+            return
+        if m > self._mtime:
+            self.raw, self._mtime = json.loads(CACHE.read_text()), m
+
+    def ensure_data(self) -> None:
+        """First run only: fetch once. Requests that arrive meanwhile wait on the lock
+        and then find the data already there, instead of each starting a new fetch."""
+        with self.lock:
+            self._reload_if_newer()
+            if self.raw is not None:
+                return                     # normal case: never wait on another server
+            with fetch_lock():             # first run: one server fetches, the other reuses it
+                self._reload_if_newer()
+                if self.raw is None:
+                    self._fetch_and_store()
+
+    def view(self) -> dict:
+        self.ensure_data()
+        conn = gdb.connect()
+        v = dd.build_view(self.raw, self.rules())
+        v["weights_path"] = str(self.weights)
+        v["recent"] = gdb.recent_grades(conn)
+        v["activity"] = gdb.activity(conn)
+        v["snapshots"] = gdb.grade_snapshots(conn)
+        v["db"] = {"path": str(gdb.DB_PATH), "fetches": gdb.fetch_count(conn)}
+        v["seen"] = gdb.get_seen(conn)
+        v["acks"] = gdb.get_acks(conn)
+        v["done"] = gdb.get_done(conn)
+        dd.apply_done(v, v["done"])
+        bb = ug._LIVE
+        v["auth"] = {**self.auth, "mode": ug.auth_mode(), "session_expires":
+                     datetime.fromtimestamp(bb.expires(), timezone.utc).isoformat()
+                     if bb is not None and bb.expires() else None}
+        v["server"] = server_info()
+        v["fetch_errors"] = self.raw.get("errors", [])   # what failed and is showing older data
+        try:   # every upcoming syllabus date must be accounted for
+            v["syllabus_gaps"] = sa.audit(self.rules(), v, self.weights.parent)
+        except Exception as err:  # noqa: BLE001
+            v["syllabus_gaps"] = [{"course": "Syllabus audit", "course_key": "", "slot": None, "kind": "error",
+                                   "start": "", "end": "", "text": f"The audit failed ({err}); syllabus dates are NOT being checked."}]
+        v["health"] = health.checks(v, self.rules(), v["fetch_errors"], v["syllabus_gaps"])
+
+        outlines = [c.get("contents_fetched") for c in self.raw.get("all_courses", []) if c.get("contents_fetched")]
+        v["freshness"] = {"grades": self.raw["fetched"],
+                          "outlines": min(outlines) if outlines else None,
+                          "calendar": (self.raw.get("calendar_meta") or {}).get("fetched"),
+                          "cooldown_s": COOLDOWN_S}
+        conn.close()
+        return v
+
+    def refresh(self, force_contents: set[str] | None = None) -> bool:
+        """Fetch again unless the last fetch is under COOLDOWN_S old. Returns True if it fetched.
+
+        A refresh that arrives while another is running waits for it and then reuses its
+        result, so pressing Refresh five times costs Blackboard one fetch, not five.
+        """
+        asked_at = time.time()
+        with self.lock, fetch_lock():            # this process, then every other server
+            self._reload_if_newer()
+            fetched = datetime.fromisoformat(self.raw["fetched"]).timestamp() if self.raw else 0
+            if fetched >= asked_at:              # someone (maybe another server) fetched while we waited
+                return False
+            if not force_contents and asked_at - fetched < COOLDOWN_S:
+                return False
+            self._fetch_and_store(force_contents)
+            return True
+
+    def _fetch_and_store(self, force_contents: set[str] | None = None) -> None:  # holds lock
+        try:
+            raw = dd.collect(previous=self.raw, force_contents=force_contents)
+        except SystemExit as err:
+            # Signed out: let Chrome sign in again by itself, then try once more. This is
+            # what makes opening the app after a few days just work, with nothing to click.
+            if is_signed_out(err) and silent_login():
+                raw = dd.collect(previous=self.raw, force_contents=force_contents)
+            elif is_signed_out(err):
+                if not self.auth["signed_out"]:
+                    self.auth = {"signed_out": True, "since": datetime.now(timezone.utc).isoformat()}
+                raise
+            else:
+                raise
+        self.auth = {"signed_out": False, "since": None}
+        CACHE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = CACHE.with_suffix(f".{os.getpid()}.tmp")   # write then rename: never a half-written cache
+        tmp.write_text(json.dumps(raw))
+        tmp.replace(CACHE)
+        self.raw, self._mtime = raw, CACHE.stat().st_mtime
+        self.last_fetch = time.monotonic()
+        conn = gdb.connect()
+        gdb.record(conn, raw, dd.build_view(raw, self.rules()))
+        conn.close()
+
+
+def make_handler(state: State, port: int):
+    allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):  # quiet: one line per API call only
+            if self.path.startswith("/api/"):
+                sys.stderr.write(f"  {self.command} {self.path.split('?')[0]}\n")
+
+        def _send(self, code: int, body: bytes, ctype: str) -> None:
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _json(self, code: int, obj) -> None:
+            self._send(code, json.dumps(obj).encode(), "application/json")
+
+        def _guard(self) -> bool:
+            # Only this machine, only by its own name: blocks DNS-rebinding pages.
+            if self.headers.get("Host") not in allowed_hosts:
+                self._json(403, {"error": "wrong host"})
+                return False
+            return True
+
+        def _error(self, err: Exception) -> None:
+            msg = str(err)
+            if isinstance(err, SystemExit):
+                msg = str(err.code)
+            if is_signed_out(err):   # expected, not a crash: the page shows a Log in banner
+                return self._json(401, {"error": msg, "signed_out": True, "login_url": LOGIN_URL})
+            traceback.print_exc()
+            self._json(502, {"error": msg or err.__class__.__name__})
+
+        def do_GET(self):  # noqa: N802
+            if not self._guard():
+                return
+            url = urllib.parse.urlparse(self.path)
+            try:
+                if url.path in ("/", "/index.html"):
+                    self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+                elif url.path == "/assets/hero.png":
+                    self._send(200, (ASSETS / "hero.png").read_bytes(), "image/png")
+                elif url.path == "/api/hello":
+                    tab = urllib.parse.parse_qs(url.query).get("tab", [""])[0]
+                    if TAB_ID.fullmatch(tab):
+                        PRESENCE.hello(tab)
+                    # the page shows "Gradebook was updated" when these differ, and
+                    # "Update available" when a release is out but not installed yet
+                    up = AUTO.snapshot() if AUTO else {}
+                    self._json(200, {"ok": True, "version": SERVER["version"], "latest": latest_version(),
+                                     "update": {k: up.get(k) for k in ("available", "latest", "notes", "waiting", "busy", "error")}
+                                     if up.get("enabled") else None})
+                elif url.path == "/api/update":
+                    self._json(200, AUTO.snapshot() if AUTO else {"enabled": False})
+                elif url.path == "/api/data":
+                    self._json(200, state.view())
+                elif url.path == "/api/weights":
+                    self._json(200, state.rules())
+                elif url.path == "/api/sql":
+                    q = urllib.parse.parse_qs(url.query).get("q", [""])[0]
+                    try:
+                        self._json(200, gdb.query(q))
+                    except (ValueError, Exception) as err:  # noqa: BLE001
+                        self._json(400, {"error": str(err)})
+                elif url.path in ("/api/attachments", "/api/download"):
+                    q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
+                    ids = [q.get("course_id", ""), q.get("content_id", "")]
+                    if url.path == "/api/download":
+                        ids.append(q.get("attachment_id", ""))
+                    if not all(BB_ID.fullmatch(i) for i in ids):
+                        return self._json(400, {"error": "bad id"})
+                    bb = ug.session()
+                    if url.path == "/api/attachments":
+                        return self._json(200, {"attachments": bb.attachments(ids[0], ids[1])})
+                    self._stream_download(bb, *ids, q.get("inline") == "1")
+                elif url.path == "/api/feedback":
+                    q = urllib.parse.parse_qs(url.query)
+                    bb = ug.session()
+                    uid = (state.raw or {}).get("user_id") or bb.me()["id"]
+                    self._json(200, bb.feedback(q["course_id"][0], q["column_id"][0], uid))
+                else:
+                    self._json(404, {"error": "not found"})
+            except (Exception, SystemExit) as err:  # noqa: BLE001
+                self._error(err)
+
+        def do_POST(self):  # noqa: N802
+            if not self._guard():
+                return
+            url = urllib.parse.urlparse(self.path)
+            if url.path == "/api/signin":
+                # Profile mode: open Gradebook's own browser window so the student can sign in.
+                # (Chrome mode signs in through the student's normal browser instead.)
+                if ug.auth_mode() != "profile":
+                    return self._json(409, {"error": "not in profile sign-in mode"})
+                import browser_auth
+                # Waits (up to VISIBLE_WAIT_S) while the student signs in in that window, then
+                # fetches and answers with the fresh view. A second click joins the first.
+                if not browser_auth.sign_in_once(visible=True):
+                    return self._json(401, {"signed_out": True, "login_url": LOGIN_URL,
+                                            "error": "Sign-in didn't finish. Try Log in again."})
+                try:
+                    ug.session(force_new=True)
+                    state.auth = {"signed_out": False, "since": None}
+                    state.refresh()
+                    return self._json(200, {**state.view(), "refreshed": True})
+                except (Exception, SystemExit) as err:  # noqa: BLE001
+                    return self._error(err)
+            if url.path == "/api/update":
+                # Check now / Update now. Install verifies, unpacks beside the running
+                # version and test-starts it; the Restart banner then switches over.
+                if not AUTO or not AUTO.feed:
+                    return self._json(409, {"error": "This copy doesn't update itself (no update feed)."})
+                try:
+                    body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1024)) or b"{}")
+                except ValueError:
+                    body = {}
+                AUTO.check()
+                if body.get("action") == "install" and AUTO.state["available"]:
+                    AUTO.install(manual=True)
+                return self._json(200, {**AUTO.snapshot(), "latest_installed": latest_version()})
+            if url.path == "/api/whatif":
+                # Hypothetical scores: computed from the cached data, never stored, never
+                # sent to Blackboard. Validated so a typo can't crash anything.
+                if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+                    return self._json(415, {"error": "send JSON"})
+                try:
+                    body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 65536)))
+                    key = str(body["key"])
+                    scores = {str(k): float(v) for k, v in (body.get("scores") or {}).items()}
+                    added = [{"name": str(a["name"])[:80] or "What-if", "category": str(a.get("category") or ""),
+                              "possible": float(a["possible"]), "score": float(a["score"])}
+                             for a in (body.get("added") or [])]
+                except (ValueError, KeyError, TypeError):
+                    return self._json(400, {"error": "send {key, scores: {column_id: number}, added: []}"})
+                if (len(scores) > 500 or len(added) > 30
+                        or any(not 0 <= v <= 10000 for v in scores.values())
+                        or any(not (0 < a["possible"] <= 10000 and 0 <= a["score"] <= 10000) for a in added)):
+                    return self._json(400, {"error": "scores must be between 0 and 10000"})
+                state.ensure_data()
+                try:
+                    return self._json(200, dd.what_if(state.raw, state.rules(), key, scores, added))
+                except KeyError:
+                    return self._json(404, {"error": f"no course {key}"})
+            if url.path == "/api/restart":
+                # Load the newest committed code: replace this process with a fresh copy of
+                # itself (same pid, port and settings). Waits for a refresh in progress first.
+                # Started through run.py (the installed app), re-run run.py, not this file, so
+                # the restart picks up the newest installed version.
+                def again() -> None:
+                    time.sleep(0.3)                       # let this response reach the page
+                    with state.lock:
+                        sys.stdout.flush(); sys.stderr.flush()
+                        os.execv(sys.executable, restart_argv())
+                threading.Thread(target=again, daemon=True).start()
+                return self._json(200, {"ok": True, "restarting_from": SERVER["version"]})
+            if url.path == "/api/bye":            # sent by the page as it closes (sendBeacon)
+                tab = self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 64)).decode(errors="ignore")
+                if TAB_ID.fullmatch(tab):
+                    PRESENCE.bye(tab)
+                return self._json(200, {"ok": True})
+            if url.path != "/api/refresh":
+                return self._json(404, {"error": "not found"})
+            cid = urllib.parse.parse_qs(url.query).get("course_id", [None])[0]
+            if cid is not None and not BB_ID.fullmatch(cid):
+                return self._json(400, {"error": "bad id"})
+            try:
+                fetched = state.refresh({cid} if cid else None)
+                v = state.view()
+                v["refreshed"] = fetched   # False = reused a fetch from the last minute
+                self._json(200, v)
+            except (Exception, SystemExit) as err:  # noqa: BLE001
+                self._error(err)
+
+        def _stream_download(self, bb, course_id, content_id, attachment_id, inline):
+            """Pass a Blackboard file through to the browser with its real name."""
+            name = next((a.get("fileName") for a in bb.attachments(course_id, content_id)
+                         if a.get("id") == attachment_id), None) or "download"
+            with bb.download(course_id, content_id, attachment_id) as r:
+                self.send_response(200)
+                self.send_header("Content-Type", r.headers.get("Content-Type") or "application/octet-stream")
+                if r.headers.get("Content-Length"):
+                    self.send_header("Content-Length", r.headers["Content-Length"])
+                safe = urllib.parse.quote(name)
+                self.send_header("Content-Disposition",
+                                 f"{'inline' if inline else 'attachment'}; filename*=UTF-8''{safe}")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                while chunk := r.read(64 * 1024):
+                    self.wfile.write(chunk)
+
+        def do_PUT(self):  # noqa: N802
+            if not self._guard():
+                return
+            if self.path == "/api/ack":
+                try:
+                    key = str(json.loads(self.rfile.read(int(self.headers["Content-Length"])))["key"])
+                except (ValueError, KeyError, TypeError):
+                    return self._json(400, {"error": "send {key}"})
+                if not 3 <= len(key) <= 400:
+                    return self._json(400, {"error": "bad key"})
+                conn = gdb.connect()
+                gdb.add_ack(conn, key)
+                conn.close()
+                return self._json(200, {"ok": True})
+            if self.path == "/api/done":
+                try:
+                    body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                    key, done = str(body["key"]), bool(body.get("done", True))
+                except (ValueError, KeyError, TypeError):
+                    return self._json(400, {"error": "send {key, done}"})
+                if not 3 <= len(key) <= 400:
+                    return self._json(400, {"error": "bad key"})
+                conn = gdb.connect()
+                gdb.set_done(conn, key, done, *key.split("|")[:2])
+                conn.close()
+                return self._json(200, {"ok": True})
+            if self.path == "/api/seen":
+                try:
+                    body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                    key, value = str(body["key"]), str(body["value"])
+                except (ValueError, KeyError, TypeError):
+                    return self._json(400, {"error": "send {key, value}"})
+                if key not in ("activity", "news", "due") or len(value) > 4000:
+                    return self._json(400, {"error": "unknown key"})
+                conn = gdb.connect()
+                gdb.set_seen(conn, key, value)
+                seen = gdb.get_seen(conn)
+                conn.close()
+                return self._json(200, {"seen": seen})
+            if self.path != "/api/weights":
+                return self._json(404, {"error": "not found"})
+            if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+                return self._json(415, {"error": "send application/json"})
+            try:
+                rules = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            except (ValueError, KeyError, TypeError):
+                return self._json(400, {"problems": ["Body is not valid JSON."]})
+            problems = dd.check_rules(rules)
+            if problems:
+                return self._json(400, {"problems": problems})
+            state.weights.write_text(json.dumps(rules, indent=2, ensure_ascii=False) + "\n")
+            self._json(200, state.view())
+
+    return Handler
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Local grades dashboard (127.0.0.1 only).")
+    ap.add_argument("--port", type=int, default=8787)
+    ap.add_argument("--weights", help="path to uark_weights.json (default: search here and up)")
+    ap.add_argument("--open", action="store_true", help="open the page in the browser")
+    args = ap.parse_args()
+
+    weights = ug.find_weights(args.weights) or Path.cwd() / "uark_weights.json"
+    state = State(weights)
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(state, args.port))
+    url = f"http://127.0.0.1:{args.port}"
+    print(f"Grades dashboard: {url}")
+    print(f"Weights file:     {weights}{'' if weights.exists() else '  (missing)'}")
+    print(f"Cached data:      {'yes' if state.raw else 'none yet; the first load fetches'}")
+    if args.open:
+        webbrowser.open(url)
+    SERVER.update(port=args.port, mode="app" if os.environ.get("APP_AUTOQUIT") == "1" else "dev")
+
+    def memory_guard() -> None:
+        """Check memory every 30 s. Over the limit: the app stops cleanly (the next click
+        starts a fresh one); a dev server only warns, so you can look at it."""
+        while True:
+            time.sleep(30)
+            mb = rss_mb()
+            if mb > MEM_LIMIT_MB:
+                print(f"Memory {mb:.0f} MB is over the {MEM_LIMIT_MB} MB limit.", flush=True)
+                if SERVER["mode"] == "app":
+                    with state.lock:
+                        server.shutdown()
+                    return
+    threading.Thread(target=memory_guard, daemon=True).start()
+
+    def heartbeat() -> None:
+        """Keep the Blackboard session from idling out: one cheap call every HEARTBEAT_MIN.
+        Only while a session already exists; it never signs anything in by itself."""
+        while True:
+            time.sleep(HEARTBEAT_MIN * 60)
+            bb = ug._LIVE
+            if bb is None or state.auth["signed_out"]:
+                continue
+            try:
+                bb.me()                      # slides BbRouter's expiry forward
+            except Exception as err:         # noqa: BLE001
+                if is_signed_out(err):
+                    state.auth = {"signed_out": True, "since": datetime.now(timezone.utc).isoformat()}
+    threading.Thread(target=heartbeat, daemon=True).start()
+
+    global AUTO
+    AUTO = autoupdate.AutoUpdater(HERE.parent)       # the release folder (has UPDATE_FEED when installed)
+    if AUTO.feed:
+        threading.Thread(target=AUTO.loop, args=(threading.Event(),), daemon=True).start()
+
+    if os.environ.get("APP_AUTOQUIT") == "1":       # started from the Dock app
+        def watchdog() -> None:
+            while not PRESENCE.should_quit():
+                time.sleep(1)
+            print("Last dashboard tab closed: stopping.")
+            with state.lock:                     # let a refresh in progress finish first
+                server.shutdown()
+        threading.Thread(target=watchdog, daemon=True).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

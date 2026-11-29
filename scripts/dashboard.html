@@ -1,0 +1,1655 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gradebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* =====================================================================
+   Tokens. Light is the base; dark overrides only the tokens.
+   ===================================================================== */
+:root {
+  color-scheme: light;
+  --font: "Plus Jakarta Sans", "Avenir Next", "Segoe UI", sans-serif;
+  --page: #ecebe5;          /* warm grey page so white cards stand out */
+  --surface: #ffffff;
+  --surface-2: #f5f4f0;
+  --sunken: #e3e2db;
+  --ink: #15151a;
+  --ink-2: #4a4a52;
+  --muted: #7d7c78;
+  --hair: rgba(20,20,25,.09);
+  --blue: #1846b8; --blue-ink: #fff; --blue-tint: #dfe7fa; --blue-text: #1846b8;
+  --nav: rgba(236,235,229,.86);
+  --c0: #2a78d6; --c1: #eb6834; --c2: #1baf7a; --c3: #eda100; --c4: #e87ba4;
+  --good: #0c7a2c; --good-tint: #dcf2e1;
+  --warn: #a35f00; --warn-tint: #fdeccb;
+  --bad: #c0352f;  --bad-tint: #fbe0de;
+  --wif: #6a4bd8; --wif-tint: #ece7fd; --wif-ink: #4b31b0; --wif-solid: #6a4bd8;
+  --shadow: 0 1px 2px rgba(20,20,25,.05), 0 8px 24px -12px rgba(20,20,25,.18);
+  --tint: 13%;               /* how strong course-colour backgrounds are */
+  /* grade colours: A / B / C / below C */
+  --ga: #13813b; --gb: #2463c9; --gc: #b87400; --gd: #c8372f;
+}
+.ga { --g: var(--ga); } .gb { --g: var(--gb); } .gc { --g: var(--gc); } .gd { --g: var(--gd); } .gn { --g: var(--muted); }
+.gpill { display: inline-flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--g) 15%, var(--surface)); color: var(--g);
+         font-weight: 800; padding: 4px 10px; border-radius: 9px; white-space: nowrap; }
+.gpill .of { color: var(--ink-2); font-weight: 600; }
+.gtext { color: var(--g); }
+.gfill { background: var(--g) !important; color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  color-scheme: dark;
+  --page: #0e0e10; --surface: #1b1b1f; --surface-2: #232328; --sunken: #2b2b31;
+  --ink: #f2f1ee; --ink-2: #c4c3be; --muted: #8e8d89; --hair: rgba(255,255,255,.09);
+  --blue: #6b97f2; --blue-ink: #0b1630; --blue-tint: #1d2742; --blue-text: #9db9f6;
+  --nav: rgba(14,14,16,.82);
+  --c0: #3987e5; --c1: #d95926; --c2: #199e70; --c3: #c98500; --c4: #d55181;
+  --good: #3fc26a; --good-tint: #15301f; --wif: #a690ff; --wif-tint: #241c48; --wif-ink: #cfc3ff; --wif-solid: #5a40cc; --warn: #f0b04a; --warn-tint: #3a2a10; --bad: #f07a74; --bad-tint: #3d1a19;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 28px -12px rgba(0,0,0,.6); --tint: 20%;
+  --ga: #3ccb6d; --gb: #6ea2f5; --gc: #f0b13c; --gd: #f2726b;
+} }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0e0e10; --surface: #1b1b1f; --surface-2: #232328; --sunken: #2b2b31;
+  --ink: #f2f1ee; --ink-2: #c4c3be; --muted: #8e8d89; --hair: rgba(255,255,255,.09);
+  --blue: #6b97f2; --blue-ink: #0b1630; --blue-tint: #1d2742; --blue-text: #9db9f6;
+  --nav: rgba(14,14,16,.82);
+  --c0: #3987e5; --c1: #d95926; --c2: #199e70; --c3: #c98500; --c4: #d55181;
+  --good: #3fc26a; --good-tint: #15301f; --wif: #a690ff; --wif-tint: #241c48; --wif-ink: #cfc3ff; --wif-solid: #5a40cc; --warn: #f0b04a; --warn-tint: #3a2a10; --bad: #f07a74; --bad-tint: #3d1a19;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 28px -12px rgba(0,0,0,.6); --tint: 20%;
+  --ga: #3ccb6d; --gb: #6ea2f5; --gc: #f0b13c; --gd: #f2726b;
+}
+
+* { box-sizing: border-box; }
+html { scroll-padding-top: 90px; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 500 16px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.n { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+.wrap { width: min(1240px, 100% - 48px); margin-inline: auto; }
+[hidden] { display: none !important; }
+.tinted { background: color-mix(in srgb, var(--c) var(--tint), var(--surface)); }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--c, var(--muted)); display: inline-block; }
+svg.i { width: 18px; height: 18px; flex: none; }
+
+/* ---------- nav ---------- */
+.nav { position: sticky; top: 0; z-index: 30; background: var(--nav); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+       padding-top: env(safe-area-inset-top, 0px); border-bottom: 1px solid var(--hair); }
+.nav .wrap { display: flex; align-items: center; gap: 20px; height: 72px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 21px; letter-spacing: -.03em; }
+.brand-mark { width: 34px; height: 34px; border-radius: 10px; background: var(--blue); color: var(--blue-ink); display: grid; place-items: center; }
+.brand-mark svg { width: 20px; height: 20px; }
+.tabs { display: flex; gap: 4px; margin-inline: auto; background: var(--sunken); padding: 4px; border-radius: 999px; }
+.tab { padding: 9px 18px; border-radius: 999px; font-weight: 600; font-size: 15px; color: var(--ink-2); white-space: nowrap; display: flex; align-items: center; gap: 7px; }
+.tab:hover { color: var(--ink); }
+.tab[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.tab .badge { background: var(--bad); color: #fff; font-size: 12px; font-weight: 700; min-width: 20px; height: 20px; border-radius: 10px; display: grid; place-items: center; padding: 0 6px; }
+.actions { display: flex; gap: 8px; align-items: center; }
+.round { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--surface); box-shadow: var(--shadow); display: grid; place-items: center; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 46px; padding: 0 22px; border-radius: 999px; border: 0;
+       background: var(--surface); box-shadow: var(--shadow); font-weight: 700; font-size: 15px; white-space: nowrap; }
+.btn.primary { background: var(--blue); color: var(--blue-ink); }
+.btn.small { height: 40px; padding: 0 18px; font-size: 14px; }
+.btn[disabled] { opacity: .6; cursor: progress; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- page shell ---------- */
+.page { padding: 36px 0 80px; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
+.page-head h1 { font-size: clamp(30px, 3.4vw, 42px); font-weight: 800; letter-spacing: -.02em; margin: 0; line-height: 1.1; }
+.page-head p { margin: 6px 0 0; color: var(--ink-2); }
+.card { background: var(--surface); border-radius: 22px; box-shadow: var(--shadow); padding: 24px; }
+.card-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; font-size: 18px; font-weight: 800; letter-spacing: -.008em; }
+.card-title a { font-size: 14px; font-weight: 700; color: var(--blue-text); }
+.empty { color: var(--muted); padding: 10px 0; }
+.loading { color: var(--muted); padding: 60px 0; text-align: center; }
+
+/* ---------- overview hero ---------- */
+.hero { position: relative; overflow: hidden; border-radius: 0 0 32px 32px; background: var(--surface-2); margin-top: -1px; }
+.hero-art { position: absolute; inset: 0; pointer-events: none; }
+.hero-art img { width: 100%; height: 100%; object-fit: cover; object-position: center bottom; image-rendering: pixelated;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 4%, #000 58%); mask-image: linear-gradient(to bottom, transparent 4%, #000 58%); }
+:root[data-theme="dark"] .hero-art img { opacity: .8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hero-art img { opacity: .8; } }
+.hero-copy { position: relative; z-index: 1; text-align: center; padding: 64px 24px 170px; }
+.hero-copy::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 20px; width: min(860px, 120vw); height: 380px; transform: translateX(-50%);
+  background: radial-gradient(closest-side, var(--surface-2) 55%, color-mix(in srgb, var(--surface-2) 60%, transparent) 78%, transparent); }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 999px; background: var(--blue-tint); color: var(--blue-text); font-size: 14px; font-weight: 700; }
+.hero h1 { font-size: clamp(40px, 6vw, 70px); font-weight: 800; letter-spacing: -.028em; line-height: 1.05; margin: 18px auto 14px; max-width: 16ch; text-wrap: balance; }
+.hero p { color: var(--ink-2); font-size: 18px; max-width: 34rem; margin: 0 auto; }
+.strip { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(var(--n, 5), 1fr); gap: 12px; padding: 0 24px 24px; margin-top: -132px; }
+.gtile { border-radius: 20px; padding: 16px 18px; box-shadow: var(--shadow); display: block; transition: transform .15s; }
+.gtile:hover { transform: translateY(-2px); }
+.gtile .who { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--ink-2); }
+.gtile .g { font-size: 40px; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; margin-top: 6px; }
+.gtile .g small { font-size: 16px; font-weight: 700; margin-left: 4px; letter-spacing: 0; color: var(--ink-2); }
+.gtile .bb { font-size: 13px; color: var(--muted); font-weight: 600; }
+.letter { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 9px; font-size: 15px; font-weight: 800; background: var(--c); color: #fff; vertical-align: 8px; margin-left: 8px; }
+
+.ov-grid { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 18px; margin-top: 26px; }
+@media (max-width: 1080px) { .ov-grid { grid-template-columns: 1fr 1fr; } .ov-grid > :first-child { grid-column: 1 / -1; } }
+@media (max-width: 700px) { .ov-grid { grid-template-columns: 1fr; } }
+
+/* due rows (links to Blackboard) */
+.due-link { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 14px; align-items: center; padding: 12px 14px; border-radius: 14px; margin-bottom: 8px; transition: transform .12s, box-shadow .12s; }
+.due-link:hover { transform: translateX(2px); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent); }
+.date-badge { width: 52px; border-radius: 12px; background: var(--c); color: #fff; text-align: center; padding: 6px 0 5px; line-height: 1.05; grid-row: span 2; }
+.date-badge b { display: block; font-size: 20px; font-weight: 800; }
+.date-badge span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.due-link.is-done { opacity: .62; }
+/* ---- what-if grades: everything hypothetical is violet, striped and labelled ---- */
+.wif-bar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 30; display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap;
+  background: var(--wif-solid); color: #fff; border-radius: 999px; padding: 6px 6px 6px 8px; margin: 0 0 14px; box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--wif-solid) 70%, transparent); }
+.wif-bar .k { font-size: 12.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; background: rgba(255,255,255,.18); padding: 4px 9px; border-radius: 999px; }
+.wif-bar .nums { flex: 1 1 auto; }
+.wif-bar .nums { font-size: 16px; font-weight: 700; white-space: nowrap; }
+.wif-bar .nums b { font-size: 20px; }
+.wif-bar .dl { margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.2); font-size: 14px; }
+.wif-bar button { border: 0; background: #fff; color: #4b31b0; font: 700 14px var(--font); height: 34px; padding: 0 14px; border-radius: 999px; cursor: pointer; }
+.course-hero.wif { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--wif) 13%, transparent) 0 12px, transparent 12px 24px); box-shadow: inset 0 0 0 2px var(--wif); }
+.wif-stamp { display: inline-block; border: 2.5px solid var(--wif); color: var(--wif); font-size: 13px; font-weight: 800; letter-spacing: .14em; padding: 3px 9px; border-radius: 7px; transform: rotate(-5deg); vertical-align: 26px; margin-left: 10px; background: var(--surface); }
+.side-item.is-wif { box-shadow: inset 3px 0 0 var(--wif); }
+.wif-tag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--wif-ink); background: var(--wif-tint); padding: 2px 7px; border-radius: 999px; vertical-align: 1px; }
+.score-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; border-radius: 999px; outline-offset: 3px; }
+.score-btn:hover .gpill, .score-btn:focus-visible .gpill { box-shadow: 0 0 0 2px var(--wif); }
+.try-slot { display: inline-flex; align-items: center; gap: 5px; border: 1.5px dashed color-mix(in srgb, var(--wif) 60%, var(--hair)); color: var(--wif-ink); border-radius: 999px; padding: 4px 11px; font-size: 13.5px; font-weight: 700; }
+.score-btn:hover .try-slot { background: var(--wif-tint); border-style: solid; }
+.gpill.wif { background: var(--wif-solid); color: #fff; }
+.gpill.wif .of { color: rgba(255,255,255,.8); }
+.was { text-decoration: line-through; color: var(--muted); font-size: 13px; font-weight: 600; margin-right: 4px; }
+tr.wif-row td { background: var(--wif-tint); }
+.wif-input { width: 4.2em; height: 34px; border: 1.5px solid color-mix(in srgb, var(--wif) 55%, var(--hair)); border-radius: 10px; padding: 0 10px; font: 700 15px var(--font); background: var(--surface); color: var(--ink); }
+.wif-input:focus { outline: none; border-color: var(--wif); box-shadow: 0 0 0 3px color-mix(in srgb, var(--wif) 25%, transparent); }
+.wif-input.sm { width: 4.4em; text-align: center; }
+.wif-input.wide { width: 11em; flex: 1 1 8em; }
+select.wif-input { width: auto; }
+.fbtn.wif-chip { background: var(--wif-tint); color: var(--wif-ink); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--wif) 45%, transparent); }
+.fbtn.wif-chip[aria-pressed="true"] { background: var(--wif-solid); color: #fff; box-shadow: none; }
+.wif-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; margin: 2px 0 14px; border-radius: 16px; background: var(--wif-tint); }
+.wif-panel[hidden] { display: none; }
+.wif-panel select.wif-input.cat { width: auto; max-width: 16em; min-width: 8em; height: 34px; padding: 0 28px 0 12px; font-weight: 700; line-height: 32px; }
+.act.wif-add-btn { background: var(--wif-solid); color: #fff; }
+.wif-panel .field { display: inline-flex; align-items: center; gap: 4px; }
+.wif-panel .unit { font-weight: 700; color: var(--ink-2); }
+.wif-panel .act { height: 34px; }
+.cat .gfill.wif { --g: var(--wif); }
+.wif-delta { font-size: 13px; font-weight: 700; color: var(--wif-ink); margin-left: 6px; }
+#update-banner .alert, #login-banner .alert { margin: 14px 0 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+#update-banner .t, #login-banner .t { flex: 1 1 260px; }
+#login-banner .act.primary { font-size: 15px; padding: 9px 18px; }
+/* hold a card to mark it done (or undo): a fill sweeps across while you hold */
+.due-link { position: relative; overflow: hidden; -webkit-touch-callout: none; user-select: none; }
+.due-link::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--good, #2f8f5b) 22%, transparent);
+  transform: scaleX(0); transform-origin: left; pointer-events: none; }
+.due-link.holding::after { transform: scaleX(1); transition: transform var(--hold-ms, 650ms) linear; }
+.due-link.holding { transform: scale(.99); }
+.pill-s.mine { background: var(--good-tint); color: var(--good); }
+.due-link.is-done .what { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.due-link .what { font-weight: 700; font-size: 15.5px; line-height: 1.3; }
+.due-link .meta { font-size: 13.5px; color: var(--ink-2); font-weight: 600; grid-column: 2; }
+.due-link .go { grid-row: span 2; display: flex; align-items: center; gap: 10px; color: var(--ink-2); font-size: 13.5px; font-weight: 700; }
+.due-link .go svg { width: 18px; height: 18px; }
+/* a note gets the card's full width (it used to be squeezed into the title column, so in the
+   narrow Overview card one note could stack up 450px tall); the Overview shows two lines */
+.due-link .meta.note { grid-column: 2 / -1; font-weight: 500; }
+#ov-due .due-link .meta.note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* the Overview card is too narrow for date | title | chips side by side: chips drop under
+   the title so the title keeps the full width */
+#ov-due .due-link { grid-template-columns: auto 1fr; }
+#ov-due .due-link .go { grid-row: auto; grid-column: 2; justify-content: flex-start; flex-wrap: wrap; gap: 6px 8px; }
+#ov-due .due-link .go > * { white-space: nowrap; }
+.impact { background: var(--surface); padding: 3px 9px; border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.impact.mid { background: color-mix(in srgb, var(--gc) 22%, var(--surface)); color: var(--ink); font-weight: 800; }
+.impact.big { background: var(--bad); color: #fff; font-weight: 800; }
+.pts { background: var(--surface); padding: 3px 9px; border-radius: 8px; font-size: 13px; font-weight: 700; }
+
+.alert { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; padding: 14px 16px; border-radius: 16px; margin-bottom: 10px; }
+.alert.bad { background: var(--bad-tint); } .alert.warn { background: var(--warn-tint); } .alert.good { background: var(--good-tint); }
+.alert svg { width: 20px; height: 20px; margin-top: 2px; }
+.alert.bad svg { color: var(--bad); } .alert.warn svg { color: var(--warn); } .alert.good svg { color: var(--good); }
+.alert .t { font-weight: 700; }
+.alert .d { grid-column: 2; font-size: 14px; color: var(--ink-2); }
+.alert .label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; margin-right: 6px; }
+.alert.bad .label { color: var(--bad); } .alert.warn .label { color: var(--warn); }
+
+.post-mini { display: block; padding: 14px 16px; border-radius: 16px; margin-bottom: 10px; }
+.post-mini .top { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.post-mini .title { font-weight: 700; margin-top: 4px; line-height: 1.35; }
+.new { --p: 0; position: relative; overflow: hidden; display: inline-block; vertical-align: 1px; background: var(--blue); color: #fff;
+        font-size: 11px; font-weight: 800; letter-spacing: .06em; padding: 2px 8px; border-radius: 6px; text-transform: uppercase;
+        transition: transform .4s cubic-bezier(.3,1.6,.6,1), opacity .4s, width .4s; }
+.new::before { content: ""; position: absolute; inset: 0; background: var(--bad); transform-origin: left; transform: scaleX(var(--p)); }
+.new > span { position: relative; }
+.new.charging { box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) calc(var(--p) * 45%), transparent); }
+.new.done { --p: 1; transform: scale(1.25); }
+.new.gone { transform: scale(0); opacity: 0; }
+.new.flag { font-size: 11.5px; padding: 2px 8px; margin-right: 4px; }
+.new.flag.bad { background: color-mix(in srgb, var(--bad) 55%, var(--ink)); }
+.new.flag.warn { background: var(--warn); }
+.alert { transition: opacity .35s, transform .35s, max-height .4s, padding .4s, margin .4s; }
+.gap-acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.alert.gap .label { color: var(--warn); }
+.alert.dismissing { opacity: 0; transform: translateX(16px) scale(.97); max-height: 0 !important; padding-top: 0; padding-bottom: 0; margin-bottom: 0; overflow: hidden; }
+
+/* ---------- two-pane layouts (grades, news, weights) ---------- */
+.split { display: grid; grid-template-columns: 300px 1fr; gap: 20px; align-items: start; }
+.side { position: sticky; top: 96px; display: grid; gap: 8px; }
+.side-item { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; padding: 14px 16px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); text-align: left; border: 0; width: 100%; }
+.side-item .nm { font-weight: 700; display: flex; align-items: center; gap: 9px; }
+.side-item .sub { font-size: 13px; color: var(--muted); font-weight: 600; grid-column: 1; }
+.side-item .val { grid-row: span 2; font-size: 22px; font-weight: 800; letter-spacing: -.03em; }
+.side-item[aria-current="true"] { background: var(--c); color: #fff; }
+.side-item[aria-current="true"] .sub { color: rgba(255,255,255,.85); }
+.side-item[aria-current="true"] .dot { background: #fff; }
+.side-item[aria-current="true"] .gtext { color: #fff; }
+@media (max-width: 900px) {
+  .split { grid-template-columns: 1fr; }
+  .side { position: static; display: flex; overflow-x: auto; gap: 8px; padding-bottom: 6px; }
+  .side-item { min-width: 220px; }
+}
+
+/* course detail */
+.course-hero { border-radius: 24px; padding: 26px 28px; display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center; }
+.course-hero h2 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.018em; display: flex; align-items: center; gap: 10px; }
+.course-hero .code { color: var(--ink-2); font-size: 14px; font-weight: 600; margin-top: 2px; }
+.big-grade { text-align: right; }
+.big-grade .g { font-size: 64px; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
+.big-grade .g small { font-size: 26px; letter-spacing: -.02em; }
+.stats { display: flex; flex-wrap: wrap; gap: 10px; grid-column: 1 / -1; }
+.stat { background: var(--surface); border-radius: 14px; padding: 10px 14px; min-width: 150px; }
+.stat .k { font-size: 12.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.stat .v { font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.up { color: var(--good); } .down { color: var(--bad); }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+@media (max-width: 1100px) { .detail-grid { grid-template-columns: 1fr; } }
+.chart-box { position: relative; height: 240px; }
+
+.cat { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); margin-bottom: 8px; }
+.cat .nm { font-weight: 700; }
+.cat .nm span { color: var(--muted); font-weight: 600; font-size: 13.5px; margin-left: 6px; }
+.cat .v { font-weight: 800; font-size: 18px; letter-spacing: -.02em; }
+.cat .v.none { color: var(--muted); font-size: 14px; font-weight: 600; }
+.track { grid-column: 1 / -1; height: 12px; border-radius: 7px; background: var(--sunken); position: relative; overflow: hidden; }
+.track i { position: absolute; inset: 0 auto 0 0; border-radius: 7px; background: var(--c); }
+.track .aline { position: absolute; top: 0; bottom: 0; left: calc(90% / 1.2); width: 2px; background: var(--ink); opacity: .45; }
+.cat .note { grid-column: 1 / -1; font-size: 13px; color: var(--ink-2); font-weight: 600; }
+
+.filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.fbtn { height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--surface-2); font-size: 14px; font-weight: 700; color: var(--ink-2); display: inline-flex; align-items: center; gap: 7px; }
+.fbtn[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: separate; border-spacing: 0 6px; font-size: 15px; }
+th { text-align: left; font-size: 12.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; padding: 4px 12px; }
+td { padding: 11px 12px; background: var(--surface-2); vertical-align: middle; }
+td:first-child { border-radius: 12px 0 0 12px; } td:last-child { border-radius: 0 12px 12px 0; }
+td.r, th.r { text-align: right; }
+.score { font-weight: 800; }
+.pill-s { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 3px 9px; border-radius: 7px; }
+.pill-s.sub { background: var(--blue-tint); color: var(--blue-text); }
+.pill-s.zero { background: var(--bad-tint); color: var(--bad); }
+.pill-s.wait { background: var(--sunken); color: var(--ink-2); }
+.pill-s.draft { background: var(--warn-tint); color: var(--warn); font-weight: 800; }
+.open-link { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; font-weight: 700; color: var(--blue-text); }
+.open-link svg { width: 15px; height: 15px; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--blue-text); font-size: 13.5px; font-weight: 700; }
+.fb { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--surface); white-space: pre-wrap; font-size: 14px; color: var(--ink-2); font-weight: 500; }
+.warnbox { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--warn-tint); font-size: 14.5px; }
+
+/* ---------- recently graded + activity ---------- */
+.graded-row { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 14px; align-items: center; padding: 11px 14px; border-radius: 14px; margin-bottom: 8px; }
+.graded-row:hover { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent); }
+.score-badge { grid-row: span 2; min-width: 58px; height: 52px; padding: 0 8px; border-radius: 13px; background: var(--c); color: #fff; display: grid; place-items: center; text-align: center; line-height: 1.05; }
+.score-badge b { font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
+.score-badge span { font-size: 11px; font-weight: 700; opacity: .9; }
+.graded-row .what { font-weight: 700; line-height: 1.3; }
+.graded-row .meta { font-size: 13.5px; color: var(--ink-2); font-weight: 600; grid-column: 2; }
+.graded-row .right { grid-row: span 2; display: flex; align-items: center; gap: 8px; }
+.act-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
+@media (max-width: 900px) { .act-stats { grid-template-columns: repeat(2, 1fr); } }
+.astat { border-radius: 20px; padding: 16px 18px; box-shadow: var(--shadow); }
+.astat .k { font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.astat .v { font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1.15; }
+.astat .s { font-size: 13px; color: var(--muted); font-weight: 600; }
+.act-cols { display: grid; grid-template-columns: 1.6fr 1fr; gap: 18px; align-items: start; }
+@media (max-width: 960px) { .act-cols { grid-template-columns: 1fr; } }
+.side-sticky { position: sticky; top: 96px; }
+@media (max-width: 960px) { .side-sticky { position: static; } }
+.tl-day { font-size: 14px; font-weight: 800; color: var(--ink-2); margin: 18px 0 8px; padding-left: 4px; display: flex; gap: 8px; }
+.tl-day:first-child { margin-top: 0; }
+.tl-day span { color: var(--muted); font-weight: 600; }
+.tl { display: grid; grid-template-columns: 40px 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 12px; border-radius: 14px; margin-bottom: 6px; }
+.tl .ic { grid-row: span 2; width: 40px; height: 40px; border-radius: 12px; background: var(--c); color: #fff; display: grid; place-items: center; }
+.tl .ic svg { width: 20px; height: 20px; }
+.tl .t { font-weight: 700; line-height: 1.3; }
+.tl .m { grid-column: 2; font-size: 13.5px; color: var(--ink-2); font-weight: 600; }
+.tl .r { grid-row: span 2; text-align: right; }
+.kind { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; margin-right: 6px; }
+
+/* ---------- due page ---------- */
+.cal { display: grid; grid-template-columns: repeat(15, minmax(64px, 1fr)); gap: 8px; overflow-x: auto; padding: 4px 2px 10px; }
+.day-cell { border: 0; border-radius: 16px; padding: 10px 6px 12px; background: var(--surface); box-shadow: var(--shadow); text-align: center; min-height: 108px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.day-cell .dw { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.day-cell .dn { font-size: 24px; font-weight: 800; letter-spacing: -.03em; }
+.day-cell .dots { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; max-width: 54px; min-height: 10px; }
+.day-cell .dots .dot { width: 8px; height: 8px; }
+.day-cell .cnt { font-size: 12px; font-weight: 700; color: var(--ink-2); margin-top: auto; }
+.day-cell.has { background: var(--blue-tint); }
+.day-cell.today .dn { color: var(--blue-text); }
+.day-cell[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+.day-cell[aria-pressed="true"] .dw, .day-cell[aria-pressed="true"] .cnt { color: var(--page); opacity: .8; }
+.due-cols { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; margin-top: 18px; align-items: start; }
+@media (max-width: 960px) { .due-cols { grid-template-columns: 1fr; } }
+.day-head { font-size: 15px; font-weight: 800; margin: 18px 0 8px; display: flex; gap: 10px; align-items: center; }
+.day-head:first-child { margin-top: 0; }
+.day-head span { font-weight: 600; color: var(--muted); }
+
+/* ---------- announcements (inbox) ---------- */
+.inbox { display: grid; grid-template-columns: 380px 1fr; gap: 18px; align-items: start; }
+@media (max-width: 960px) { .inbox { grid-template-columns: 1fr; } }
+.msg-list { display: grid; gap: 8px; max-height: calc(100vh - 230px); overflow-y: auto; padding: 2px; }
+@media (max-width: 960px) { .msg-list { max-height: none; } }
+.msg { border: 0; text-align: left; width: 100%; border-radius: 16px; padding: 14px 16px; background: var(--surface); box-shadow: var(--shadow); border-left: 6px solid var(--c); }
+.msg .top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.msg .title { font-weight: 700; margin: 3px 0 2px; line-height: 1.35; font-size: 15.5px; }
+.msg .snip { font-size: 14px; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; }
+.msg[aria-current="true"] { background: color-mix(in srgb, var(--c) var(--tint), var(--surface)); box-shadow: inset 0 0 0 2px var(--c), var(--shadow); }
+.reader { border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); background: var(--surface); position: sticky; top: 96px; }
+.reader-head { padding: 22px 26px 18px; }
+.reader-head .who { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+.reader-head h2 { margin: 8px 0 6px; font-size: 27px; font-weight: 800; letter-spacing: -.012em; line-height: 1.25; max-width: 30ch; }
+.reader-head .when { font-size: 14.5px; color: var(--ink-2); font-weight: 600; }
+/* Reading text: ~66 characters per line, regular weight, real paragraph spacing. */
+.reader-body { padding: 22px 28px 26px; font-size: 16.5px; line-height: 1.55; font-weight: 400; letter-spacing: .003em; color: var(--ink);
+               overflow-wrap: anywhere; max-height: calc(100vh - 330px); overflow-y: auto; }
+.reader-body p { margin: 0 0 6px; max-width: 70ch; }
+.reader-body p:last-child { margin-bottom: 0; }
+.reader-body p.greet, .reader-body p.sign { color: var(--ink-2); }
+.reader-body a { color: var(--blue-text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; font-weight: 500; }
+mark.when { background: color-mix(in srgb, var(--gc) 22%, transparent); color: var(--ink); font-weight: 700; padding: 1px 3px; margin: 0 -1px; border-radius: 5px;
+            -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+@media (max-width: 960px) { .reader { position: static; } .reader-body { max-height: none; } }
+
+/* ---------- weights ---------- */
+.wtable td { background: var(--surface-2); }
+.wtable input[type=number], .wtable select { height: 40px; border-radius: 10px; border: 2px solid transparent; background: var(--surface); color: var(--ink); font: 700 15px var(--font); padding: 0 10px; }
+.wtable input[type=number] { width: 84px; }
+.wtable input:focus, .wtable select:focus { outline: none; border-color: var(--blue); }
+.match { font-size: 13px; color: var(--muted); font-weight: 600; }
+.sumbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+.sum { font-weight: 800; padding: 8px 14px; border-radius: 12px; background: var(--good-tint); color: var(--good); }
+.sum.bad { background: var(--bad-tint); color: var(--bad); }
+.problems { color: var(--bad); font-weight: 600; margin: 10px 0 0; padding-left: 20px; }
+textarea.json { width: 100%; min-height: 380px; border-radius: 14px; border: 0; background: var(--surface-2); color: var(--ink); font: 500 13.5px/1.55 ui-monospace, "SF Mono", Menlo, monospace; padding: 14px 16px; }
+details.adv summary { cursor: pointer; font-weight: 800; list-style: none; display: flex; align-items: center; gap: 8px; }
+details.adv summary::-webkit-details-marker { display: none; }
+.hint { color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.hint code { background: var(--surface-2); padding: 1px 6px; border-radius: 6px; font-size: 13px; }
+
+/* ---------- classes ---------- */
+.cls-group { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 6px 2px 12px; }
+.cls-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; margin-bottom: 30px; }
+.cls-card { display: flex; flex-direction: column; gap: 12px; border-radius: 22px; padding: 20px 22px; box-shadow: var(--shadow); transition: transform .15s; }
+.cls-card:hover { transform: translateY(-2px); }
+.cls-card .top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.cls-card h3 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.01em; display: flex; gap: 9px; align-items: center; }
+.cls-card .code { font-size: 13px; color: var(--ink-2); font-weight: 600; margin-top: 2px; }
+.cls-card .counts { display: flex; gap: 6px; flex-wrap: wrap; }
+.cnt-chip { background: var(--surface); border-radius: 9px; padding: 4px 10px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.cls-card .line { font-size: 14px; font-weight: 600; color: var(--ink-2); display: flex; gap: 8px; }
+.cls-card .line b { color: var(--ink); font-weight: 700; }
+.cls-head { border-radius: 24px; padding: 22px 26px; display: flex; justify-content: space-between; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+.cls-head h2 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.015em; display: flex; gap: 10px; align-items: center; }
+.cls-head .code { color: var(--ink-2); font-weight: 600; font-size: 14px; }
+.search { height: 44px; border-radius: 999px; border: 0; background: var(--surface); box-shadow: var(--shadow); padding: 0 18px; font: 600 15px var(--font); color: var(--ink); min-width: 260px; }
+.search:focus { outline: 2px solid var(--blue); }
+.outline { display: grid; grid-template-columns: 300px 1fr; gap: 18px; align-items: start; }
+@media (max-width: 900px) { .outline { grid-template-columns: 1fr; } }
+.tree { position: sticky; top: 96px; max-height: calc(100vh - 120px); overflow-y: auto; padding: 14px; }
+@media (max-width: 900px) { .tree { position: static; max-height: 320px; } }
+.tree a { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; font-size: 14.5px; font-weight: 600; color: var(--ink-2); line-height: 1.3; }
+.tree a:hover { background: var(--surface-2); color: var(--ink); }
+.tree a[aria-current="true"] { background: color-mix(in srgb, var(--c) var(--tint), var(--surface)); color: var(--ink); font-weight: 800; }
+.tree svg { width: 17px; height: 17px; flex: none; color: var(--c); }
+.tree .kids { margin-left: 14px; border-left: 2px solid var(--hair); padding-left: 6px; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; font-weight: 700; color: var(--ink-2); margin-bottom: 14px; }
+.crumbs a { color: var(--blue-text); }
+.row { display: grid; grid-template-columns: 44px 1fr auto; gap: 3px 14px; align-items: center; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); margin-bottom: 8px; }
+.row.folder { background: color-mix(in srgb, var(--c) var(--tint), var(--surface)); cursor: pointer; }
+.row .ic { grid-row: span 2; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--surface); color: var(--c); }
+.row.folder .ic { background: var(--c); color: #fff; }
+.row .ic svg { width: 21px; height: 21px; }
+.row .t { font-weight: 700; line-height: 1.3; }
+.row .m { grid-column: 2; font-size: 13.5px; color: var(--ink-2); font-weight: 600; }
+.row .acts { grid-row: span 2; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.row .body { grid-column: 2 / -1; font-size: 14px; color: var(--ink-2); font-weight: 500; margin-top: 4px; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.act { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border-radius: 999px; background: var(--surface); font-size: 13.5px; font-weight: 700; border: 0; color: var(--ink); white-space: nowrap; }
+.act.primary { background: var(--blue); color: var(--blue-ink); }
+.act svg { width: 15px; height: 15px; }
+.att-list { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.hidden-tag { font-size: 11.5px; font-weight: 800; background: var(--sunken); color: var(--ink-2); padding: 2px 7px; border-radius: 6px; margin-left: 6px; }
+
+/* ---------- calendar ---------- */
+.cal-layout { display: grid; grid-template-columns: 1fr 340px; gap: 18px; align-items: start; }
+@media (max-width: 1100px) { .cal-layout { grid-template-columns: 1fr; } }
+.cal-side { display: grid; gap: 18px; position: sticky; top: 96px; }
+@media (max-width: 1100px) { .cal-side { position: static; } }
+.month-card { padding: 16px; }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.dow { font-size: 12.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 2px 8px 6px; }
+.mday { min-height: 118px; border-radius: 14px; background: var(--surface-2); padding: 7px 7px 8px; border: 0; text-align: left; display: flex; flex-direction: column; gap: 4px; cursor: pointer; min-width: 0; }
+.mday.out { opacity: .45; }
+.mday.today { box-shadow: inset 0 0 0 2px var(--blue); }
+.mday[aria-pressed="true"] { background: var(--blue-tint); box-shadow: inset 0 0 0 2px var(--blue); }
+.mday .dn { font-size: 15px; font-weight: 800; padding: 0 3px; }
+.mday.today .dn { color: var(--blue-text); }
+.ev { display: block; font-size: 12px; font-weight: 700; line-height: 1.25; padding: 3px 6px; border-radius: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev.due { background: var(--c); color: #fff; }
+.ev.due.done { background: color-mix(in srgb, var(--c) 28%, var(--surface)); color: var(--ink-2); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.ev.meet { background: color-mix(in srgb, var(--c) 16%, var(--surface)); color: var(--ink-2); font-weight: 600; }
+.ev.other { background: var(--sunken); color: var(--ink); }
+.more { font-size: 12px; font-weight: 700; color: var(--muted); padding: 0 4px; }
+@media (max-width: 700px) { .mday { min-height: 70px; } .ev { font-size: 0; height: 6px; padding: 0; } .dow { font-size: 11px; padding: 0 2px; } }
+.key-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-weight: 600; }
+
+.trust-head { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 16px; margin-bottom: 12px; }
+.trust-head svg { width: 28px; height: 28px; flex: none; }
+.trust-head.ok { background: var(--good-tint); } .trust-head.ok svg { color: var(--good); }
+.trust-head.warn { background: var(--warn-tint); } .trust-head.warn svg { color: var(--warn); }
+.trust-head.bad { background: var(--bad-tint); } .trust-head.bad svg { color: var(--bad); }
+.trust-head .tt { font-weight: 800; font-size: 17px; } .trust-head .ts { font-size: 14px; color: var(--ink-2); font-weight: 600; }
+.trows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 8px; }
+.trow { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 14px; }
+.trow svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+.trow.ok svg, .trow.info svg { color: var(--good); } .trow.info svg { color: var(--muted); }
+.trow.warn { background: var(--warn-tint); } .trow.warn svg { color: var(--warn); }
+.trow.bad { background: var(--bad-tint); } .trow.bad svg { color: var(--bad); }
+.trow b { display: block; font-weight: 700; } .trow span { color: var(--ink-2); font-weight: 500; }
+footer { padding: 26px 0 calc(40px + env(safe-area-inset-bottom, 0px)); color: var(--muted); font-size: 13.5px; font-weight: 600; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+footer code { font-size: 13px; }
+
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0; transition: .25s;
+  background: var(--ink); color: var(--page); padding: 12px 20px; border-radius: 999px; font-weight: 700; z-index: 50; max-width: calc(100% - 32px); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 860px) {
+  .nav .wrap { flex-wrap: wrap; height: auto; padding: 10px 0; gap: 10px; }
+  .tabs { order: 3; width: 100%; overflow-x: auto; margin: 0; }
+  .actions { margin-left: auto; }
+  .strip { grid-template-columns: repeat(2, 1fr); }
+  .hero-copy { padding-bottom: 150px; }
+}
+@media (max-width: 480px) {
+  .wrap { width: calc(100% - 32px); }
+  .btn.refresh span { display: none; } .btn.refresh { padding: 0 14px; }
+  .big-grade .g { font-size: 48px; }
+  .course-hero { grid-template-columns: 1fr; } .big-grade { text-align: left; }
+  .strip { padding: 0 12px 16px; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-bad" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/></symbol>
+  <symbol id="i-good" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+</svg>
+
+<nav class="nav">
+  <div class="wrap">
+    <a class="brand" href="#/overview" aria-label="Gradebook overview">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>
+      Gradebook
+    </a>
+    <div class="tabs" role="navigation" aria-label="Pages">
+      <a class="tab" href="#/overview" data-tab="overview">Overview</a>
+      <a class="tab" href="#/classes" data-tab="classes">Classes</a>
+      <a class="tab" href="#/grades" data-tab="grades">Grades</a>
+      <a class="tab" href="#/due" data-tab="due">Due <span class="badge" id="due-badge" hidden></span></a>
+      <a class="tab" href="#/calendar" data-tab="calendar">Calendar</a>
+      <a class="tab" href="#/news" data-tab="news">Announcements <span class="badge" id="news-badge" hidden></span></a>
+      <a class="tab" href="#/weights" data-tab="weights">Weights</a>
+    </div>
+    <div class="actions">
+      <button class="round" id="theme" aria-label="Switch light or dark mode">
+        <svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1Z"/></svg>
+      </button>
+      <button class="btn primary refresh" id="refresh">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+        <span>Refresh</span>
+      </button>
+    </div>
+  </div>
+</nav>
+<div id="update-banner" hidden></div>
+<div id="login-banner" hidden></div>
+<div id="warn-banner"></div>
+
+<!-- ============================ OVERVIEW ============================ -->
+<section data-view="overview">
+  <header class="hero">
+    <div class="hero-art"><img src="/assets/hero.png" alt=""></div>
+    <div class="hero-copy">
+      <span class="chip"><svg class="i" viewBox="0 0 24 24" fill="currentColor" style="width:15px;height:15px"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg><span id="chip-text">Loading from Blackboard…</span></span>
+      <h1 id="headline">Your semester, at a glance.</h1>
+      <p>Grades weighted the way each syllabus says, what's due next, and what your professors posted.</p>
+    </div>
+    <div class="strip" id="strip"></div>
+  </header>
+  <div class="wrap">
+    <div class="ov-grid">
+      <div class="card"><div class="card-title">Recently graded <a href="#/grades">Grades →</a></div><div id="ov-recent"><div class="loading">Loading…</div></div></div>
+      <div class="card"><div class="card-title">Due next <a href="#/due">All due work →</a></div><div id="ov-due"></div></div>
+      <div class="card"><div class="card-title">Needs attention</div><div id="ov-flags"></div>
+        <div class="card-title" style="margin-top:22px">Latest announcements <a href="#/news">Inbox →</a></div><div id="ov-news"></div></div>
+    </div>
+    <div class="card trust" id="trust" style="margin-top:18px"></div>
+  </div>
+</section>
+
+<!-- ============================ GRADES ============================ -->
+<section data-view="grades" hidden>
+  <div class="wrap page">
+    <div class="page-head"><div><h1>Grades</h1><p>Weighted the way each syllabus says, over the work graded so far.</p></div></div>
+    <div class="split"><div class="side" id="g-side"></div><div id="g-detail"></div></div>
+  </div>
+</section>
+
+<!-- ============================ CLASSES ============================ -->
+<section data-view="classes" hidden>
+  <div class="wrap page">
+    <div class="page-head"><div><h1 id="cls-title">Classes</h1><p id="cls-sub">Every class and everything posted in it. Open items in Blackboard or download files here.</p></div>
+      <div id="cls-actions" class="filters"></div></div>
+    <div id="cls-body"></div>
+  </div>
+</section>
+
+<!-- ============================ DUE ============================ -->
+<section data-view="due" hidden>
+  <div class="wrap page">
+    <div class="page-head"><div><h1>Due</h1><p>Work you haven't turned in. Click anything to open it in Blackboard.</p></div>
+      <div class="filters"><button class="fbtn" id="sub-toggle" aria-pressed="true">Showing submitted</button><button class="fbtn" id="cal-all" aria-pressed="true">Show all days</button></div></div>
+    <div class="cal" id="cal"></div>
+    <div class="due-cols">
+      <div class="card"><div class="card-title" id="due-title">Next 14 days</div><div id="due-list"></div></div>
+      <div>
+        <div class="card"><div class="card-title">Share of your grade due each day</div><div class="chart-box" style="height:220px"><canvas id="load-chart"></canvas></div></div>
+        <div class="card" style="margin-top:18px"><div class="card-title">Needs attention</div><div id="due-flags"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ CALENDAR ============================ -->
+<section data-view="calendar" hidden>
+  <div class="wrap page">
+    <div class="page-head"><div><h1 id="cal-month">Calendar</h1><p>Due dates from your gradebooks plus class meetings from Blackboard's calendar. Click a day for details.</p></div>
+      <div class="filters"><button class="fbtn" data-cal="prev" aria-label="Previous month">‹ Prev</button><button class="fbtn" data-cal="today">Today</button><button class="fbtn" data-cal="next" aria-label="Next month">Next ›</button><span style="width:8px"></span><button class="fbtn" data-cal="meet" id="cal-meet">Class meetings</button>
+</div></div>
+    <div class="cal-layout">
+      <div class="card month-card"><div class="month" id="month"></div></div>
+      <div class="cal-side">
+        <div class="card"><div class="card-title" id="day-title">Today</div><div id="day-list"></div></div>
+        <div class="card"><div class="card-title">Key</div><div id="cal-key" class="hint"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ANNOUNCEMENTS ============================ -->
+<section data-view="news" hidden>
+  <div class="wrap page">
+    <div class="page-head"><div><h1>Announcements</h1><p id="news-sub"></p></div><div class="filters" id="news-filters"></div></div>
+    <div class="inbox"><div class="msg-list" id="msg-list"></div><article class="reader" id="reader"></article></div>
+  </div>
+</section>
+
+<!-- ============================ WEIGHTS ============================ -->
+<section data-view="weights" hidden>
+  <div class="wrap page">
+    <div class="page-head"><div><h1>Syllabus weights</h1><p>Change a weight and save. Every grade recalculates at once, without fetching again.</p></div></div>
+    <div class="split"><div class="side" id="w-side"></div><div id="w-detail"></div></div>
+    <div class="card" style="margin-top:20px">
+      <details class="adv"><summary>Edit the matching rules as JSON</summary>
+        <p class="hint"><code>match</code> looks in an assignment's name, <code>category</code> in Blackboard's category; the first category that matches wins. Names containing a <code>bonus</code> word add points without adding to the total. Course keys need letters (<code>BIOL 10103</code>, not <code>10103</code>).</p>
+        <textarea class="json" id="json" spellcheck="false"></textarea>
+        <div class="sumbar"><span class="hint" id="json-path"></span><button class="btn primary small" id="json-save">Save JSON</button></div>
+        <ul class="problems" id="json-problems"></ul>
+      </details>
+    </div>
+  </div>
+</section>
+
+<footer><div class="wrap"><span id="foot"></span><span>Agents: <code>GET /api/data</code> · <code>POST /api/refresh</code> · <code>PUT /api/weights</code></span></div></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]]/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+const num = v => v == null || v === "" ? null : Number(v);
+const fmt = v => v == null ? "—" : Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/\.?0+$/, "");
+const pct = (v, d = 1) => v == null ? "—" : `${v.toFixed(d)}%`;
+const col = slot => slot == null ? "var(--muted)" : `var(--c${slot % 5})`;
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const D = s => new Date(s);
+const wd = (d, len = "short") => d.toLocaleDateString(undefined, { weekday: len });
+const md = d => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const hm = d => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+const daysFromToday = d => { const a = new Date(); a.setHours(0,0,0,0); const b = new Date(d); b.setHours(0,0,0,0); return Math.round((b - a) / 864e5); };
+const rel = d => { const n = daysFromToday(d); return n === 0 ? "today" : n === 1 ? "tomorrow" : n < 0 ? `${-n} days ago` : `in ${n} days`; };
+const isNew = d => (Date.now() - D(d)) < 3 * 864e5;
+const extIcon = '<svg class="i"><use href="#i-ext"/></svg>';
+let VIEW = null, CHARTS = [], STATE = { course: 0, wcourse: null, post: 0, day: null, newsFilter: "All", itemFilter: "all",
+  itemSort: "recent", actKind: "all", actCourse: "All" };
+/* grade colour class from a percentage: A green, B blue, C amber, below red */
+const gcls = p => p == null ? "gn" : p >= 90 ? "ga" : p >= 80 ? "gb" : p >= 70 ? "gc" : "gd";
+const scorePct = (s, p) => (s == null || !p) ? null : s / p * 100;
+function scorePill(s, p) {
+  if (!p && s != null) return `<span class="gpill n ga">+${fmt(s)} bonus</span>`;  // 0 points possible = extra credit
+  const q = scorePct(s, p);
+  return `<span class="gpill n ${gcls(q)}">${fmt(s)}${p ? `<span class="of">/ ${fmt(p)}</span>` : ""}${q != null ? ` · ${q.toFixed(0)}%` : ""}</span>`;
+}
+const ICONS = {
+  graded: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
+  regraded: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+  submitted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  announcement: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l6 4V6L7 10H4Z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg>',
+};
+const KIND_LABEL = { graded: "Graded", regraded: "Regraded", submitted: "Submitted", announcement: "Announcement" };
+function gradedRow(r) {
+  const sc = num(r.new_score), po = num(r.possible), q = scorePct(sc, po), d = D(r.at), tag = r.url ? "a" : "div";
+  return `<${tag} class="graded-row tinted" style="--c:${col(r.slot)}" ${r.url ? `href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="Open in Blackboard"` : ""}>
+    <span class="score-badge n gfill ${gcls(q)}"><span><b>${q == null ? fmt(sc) : q.toFixed(0) + "%"}</b><br>${sc == null ? "" : `${fmt(sc)}${po ? " / " + fmt(po) : ""}`}</span></span>
+    <span class="what">${esc(r.item)} ${r.kind === "regraded" ? '<span class="pill-s sub">Regraded</span>' : ""} ${newTag(`g|${r.label}|${r.item}|${r.at}`, r.at)}</span>
+    <span class="right">${r.url ? extIcon : ""}</span>
+    <span class="meta"><span class="dot"></span> ${esc(r.label)} · graded ${esc(md(d))}, ${esc(hm(d))}</span>
+  </${tag}>`;
+}
+
+function toast(msg, ms = 3200) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), ms); }
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts); const body = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(body.error || (body.problems || []).join(" ") || r.statusText); e.body = body; throw e; }
+  return body;
+}
+
+/* ---------------- routing: #/page/arg ---------------- */
+function route() {
+  const [, page = "overview", arg, arg2] = location.hash.split("/");
+  const valid = ["overview", "classes", "grades", "due", "calendar", "news", "weights"].includes(page) ? page : "overview";
+  if (valid === "classes") { STATE.clsCourse = arg || null; STATE.clsFolder = arg2 || null; }
+  document.querySelectorAll("[data-view]").forEach(s => s.hidden = s.dataset.view !== valid);
+  document.querySelectorAll("[data-tab]").forEach(t => t.dataset.tab === valid ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
+  if (arg != null && arg !== "") {
+    if (valid === "grades") STATE.course = +arg;
+    if (valid === "news") STATE.post = +arg;
+    if (valid === "weights") STATE.wcourse = +arg;
+  }
+  window.scrollTo({ top: 0 });
+  if (VIEW) { renderPage(valid); markSeen(valid); }
+}
+window.addEventListener("hashchange", route);
+
+/* ---------------- render ---------------- */
+function render(v) {
+  VIEW = v;
+  const f = D(v.fetched);
+  $("#chip-text").textContent = `Updated ${wd(f, "long")} ${hm(f)} · ${SIGNED_OUT ? "signed out, not live" : "live from Blackboard"}`;
+  $("#foot").textContent = `${v.student}${v.term ? " · " + v.term : ""} · fetched ${md(f)}, ${hm(f)} · weights: ${v.weights_path || "none"}`;
+  if (v.term) $("#headline").textContent = `${v.term}, at a glance.`;
+  ACKED = new Set(v.acks || []);
+  badges(v); renderHealth(v);
+  Object.keys(WIF).forEach(k => { if (wifActive(k)) wifRun(k); });
+  const [, page = "overview"] = location.hash.split("/");
+  renderPage(page); markSeen(page);
+}
+function renderPage(page) {
+  CHARTS.forEach(c => c.destroy()); CHARTS = [];
+  ({ overview: renderOverview, classes: renderClasses, grades: renderGrades, due: renderDue, calendar: renderCalendar, news: renderNews, weights: renderWeights }[page] || renderOverview)(VIEW);
+}
+
+/* ---- shared pieces ---- */
+/* how much of the final grade an item is worth: bigger = bolder */
+function impactChip(impact, possible) {
+  if (impact == null) return possible ? `<span class="pts n">${fmt(num(possible))} pts</span>` : "";
+  if (impact > 100) impact = 100;   // never claim more than the whole grade
+  const t = impact >= 10 ? "big" : impact >= 3 ? "mid" : "";
+  const txt = impact >= 1 ? impact.toFixed(impact >= 10 ? 0 : 1) : impact.toFixed(1);
+  return `<span class="impact n ${t}" title="${possible ? fmt(num(possible)) + " pts · " : ""}${impact.toFixed(2)}% of your final grade">${txt}% of grade</span>`;
+}
+function dueRow(r) {
+  const d = D(r.due_local), tag = r.url ? "a" : "div";
+  const dk = `${r.course}|${r.item}|${r.due_local}`;
+  const canMark = !r.submitted || r.marked_done;   // Blackboard-confirmed items aren't yours to undo
+  return `<${tag} class="due-link tinted ${r.submitted ? "is-done" : ""}" style="--c:${col(r.slot)}" ${canMark ? `data-dk="${esc(dk)}" data-marked="${r.marked_done ? 1 : 0}"` : ""} ${r.url ? `href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="Open in Blackboard"` : ""}>
+    <span class="date-badge n"><span>${esc(wd(d))}</span><b>${d.getDate()}</b></span>
+    <span class="what">${esc(r.item)}</span>
+    <span class="go">${r.marked_done ? `<span class="pill-s mine" title="You marked this done. Hold again to undo.">✓ Marked done</span>`
+      : r.submitted ? `<span class="pill-s sub">✓ Submitted</span>`
+      : r.submission === "draft" ? `<span class="pill-s draft">Draft, not submitted</span>${impactChip(r.impact, r.possible)}`
+      : r.submission === "unverified" ? `<span class="pill-s wait" title="Blackboard can't confirm whether this was submitted">Can't confirm</span>${impactChip(r.impact, r.possible)}`
+      : impactChip(r.impact, r.possible)}${r.url ? extIcon : ""}</span>
+    <span class="meta">${esc(r.course)} · ${hm(d)} · ${rel(d)}${r.from_syllabus ? ' · <span class="pill-s sub">From syllabus</span>' : ""}</span>
+    ${r.note ? `<span class="meta note">${esc(r.note)}</span>` : ""}
+  </${tag}>`;
+}
+function flagsHTML(v) {
+  const rows = [
+    ...v.due.scored_zero.map(r => ["bad", "i-bad", "Scored 0", r, "Did you do it? If yes, it may be a sync problem: email the instructor with a screenshot.", "z"]),
+    ...v.due.overdue_not_submitted.map(r => ["warn", "i-warn", "Overdue", r, "Past due and not turned in.", "o"]),
+  ].map(x => ({ x, key: `${x[5]}|${x[3].course}|${x[3].item}|${x[3].due_local}` }))
+   .filter(({ key }) => !ACKED.has(key));                 // dismissed alerts stay gone
+  const waiting = v.due.submitted_waiting.length;
+  const gaps = (v.syllabus_gaps || []).map((g, n) => `
+    <div class="alert warn gap">
+      <svg><use href="#i-warn"/></svg><div class="t"><span class="label">In syllabus, not on your calendar</span>${esc(g.course)} · ${esc(md(new Date(g.start + "T12:00")))}${g.end && g.end !== g.start ? `–${esc(md(new Date(g.end + "T12:00")))}` : ""}</div>
+      <div class="d">“${esc(g.text)}”
+        ${g.kind === "error" ? "" : `<div class="gap-acts"><button class="act primary" data-gap="add|${n}">Add to my calendar</button><button class="act" data-gap="skip|${n}">Not an assignment</button></div>`}</div>
+    </div>`).join("");
+  return gaps + (rows.length ? rows.map(({ x: [k, ic, label, r, d], key }) => `
+    <a class="alert ${k}" ${r.url ? `href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"` : ""}>
+      <svg><use href="#${ic}"/></svg><div class="t"><span class="new flag ${k}" data-ack="${esc(key)}" data-whole="1" title="Hover to dismiss"><span>${label}</span></span> ${esc(r.item)}</div>
+      <div class="d">${esc(r.course)} · due ${md(D(r.due_local))}. ${esc(d)}</div></a>`).join("")
+    : gaps ? "" : `<div class="alert good"><svg><use href="#i-good"/></svg><div class="t">Nothing needs attention.</div></div>`) +
+    `<p class="hint" style="margin:10px 2px 0">${waiting} submitted item${waiting === 1 ? "" : "s"} waiting to be graded.</p>`;
+}
+
+/* ---- "Can you trust this page?" ---- */
+function renderTrust(v) {
+  const h = v.health || [], worst = h.some(x => x.level === "bad") ? "bad" : h.some(x => x.level === "warn") ? "warn" : "ok";
+  const head = { ok: ["All clear", "Everything this page shows was verified."],
+                 warn: ["Mostly trustworthy", "A few things need a look before you rely on it."],
+                 bad: ["Don't rely on this yet", "Something is missing or failed; fix the red items first."] }[worst];
+  const icon = { ok: "i-good", info: "i-good", warn: "i-warn", bad: "i-bad" };
+  const [open, closed] = [h.filter(x => x.level !== "ok" && x.level !== "info"), h.filter(x => x.level === "ok" || x.level === "info")];
+  const row = x => `<div class="trow ${x.level}"><svg><use href="#${icon[x.level]}"/></svg><div><b>${esc(x.title)}</b>${x.detail ? `<span>${esc(x.detail)}</span>` : ""}</div></div>`;
+  $("#trust").innerHTML = `<div class="trust-head ${worst}"><svg><use href="#${icon[worst]}"/></svg><div><div class="tt">Can you trust this page? ${esc(head[0])}</div><div class="ts">${esc(head[1])}</div></div></div>
+    <div class="trows">${open.map(row).join("")}</div>
+    <details class="items" ${open.length ? "" : "open"}><summary>${closed.length} check${closed.length === 1 ? "" : "s"} passed or informational</summary><div class="trows" style="margin-top:10px">${closed.map(row).join("")}</div></details>`;
+}
+
+/* ---- overview ---- */
+function renderOverview(v) {
+  const s = $("#strip"); s.style.setProperty("--n", Math.max(v.courses.length, 1));
+  s.innerHTML = v.courses.map(c => `
+    <a class="gtile tinted" href="#/grades/${c.slot}" style="--c:${col(c.slot)}">
+      <div class="who"><span class="dot"></span>${esc(c.label)}</div>
+      <div class="g n gtext ${gcls(c.grade)}">${c.grade == null ? "—" : c.grade.toFixed(1)}<small>%</small><span class="letter gfill ${gcls(c.grade)}">${esc(c.letter || "–")}</span></div>
+      <div class="bb n">${c.blackboard == null ? "Blackboard: no total" : `Blackboard ${c.blackboard.toFixed(1)}%`}</div>
+    </a>`).join("");
+  $("#ov-recent").innerHTML = (v.recent || []).slice(0, 6).map(gradedRow).join("") || `<div class="empty">No grades recorded yet. Press Refresh.</div>`;
+  const soon = v.due.due_soon.slice(0, 6);
+  $("#ov-due").innerHTML = soon.length ? soon.map(dueRow).join("") : `<div class="empty">Nothing due in the next ${v.days} days.</div>`;
+  $("#ov-flags").innerHTML = flagsHTML(v);
+  renderTrust(v);
+  $("#ov-news").innerHTML = v.announcements.slice(0, 4).map((a, k) => `
+    <a class="post-mini tinted" href="#/news/${k}" style="--c:${col(a.slot)}">
+      <div class="top"><span style="display:flex;gap:7px;align-items:center"><span class="dot"></span>${esc(a.course)}</span><span>${newTag(`a|${a.course}|${a.title}|${a.posted_local}`, a.posted_local)} ${md(D(a.posted_local))}</span></div>
+      <div class="title">${esc(a.title)}</div></a>`).join("") || `<div class="empty">No announcements lately.</div>`;
+}
+
+/* ---- grades ---- */
+function renderGrades(v) {
+  if (!v.courses.length) { $("#g-detail").innerHTML = `<div class="empty">No courses matched the weights file.</div>`; return; }
+  const c = v.courses.find(x => x.slot === STATE.course) || v.courses[0]; STATE.course = c.slot;
+  const W = WIF[c.key], R = W && wifActive(c.key) ? W.res : null, on = !!R, S = (W && W.scores) || {};
+  $('section[data-view="grades"]').classList.toggle("wif", on);
+  $("#g-side").innerHTML = v.courses.map(x => {
+    const r = wifActive(x.key) ? WIF[x.key].res : null, g = r ? r.grade : x.grade, l = r ? r.letter : x.letter;
+    return `<a class="side-item ${r ? "is-wif" : ""}" href="#/grades/${x.slot}" style="--c:${col(x.slot)}" aria-current="${x.slot === c.slot}">
+      <span class="nm"><span class="dot"></span>${esc(x.label)}</span>
+      <span class="val n gtext ${gcls(g)}">${g == null ? "—" : g.toFixed(1)}</span>
+      <span class="sub">${esc(l ? "Grade " + l : "No grades yet")}</span></a>`;
+  }).join("");
+  const grade = on ? R.grade : c.grade, letter = on ? R.letter : c.letter;
+  const d = on ? (grade == null || c.grade == null ? null : grade - c.grade)
+               : (c.blackboard == null || c.grade == null ? null : c.grade - c.blackboard);
+  const realCat = Object.fromEntries(c.categories.map(x => [x.name, x]));
+  const cats = (on ? R.categories : c.categories).map(cat => {
+    const w = Math.max(0, Math.min(cat.pct ?? 0, 120)) / 1.2, notes = [], was = realCat[cat.name];
+    const moved = on && was && (cat.pct ?? -1).toFixed(2) !== (was.pct ?? -1).toFixed(2);
+    if (cat.pct != null) notes.push(`${fmt(cat.earned)} of ${fmt(cat.possible)} pts`);
+    notes.push(`${cat.graded} of ${cat.total} graded`);
+    if (cat.bonus) notes.push(`+${fmt(cat.bonus)} bonus`);
+    if (cat.dropped?.length) notes.push(`dropped: ${cat.dropped.join(", ")}`);
+    const dl = moved && cat.pct != null && was.pct != null ? `<span class="wif-delta">${cat.pct - was.pct >= 0 ? "+" : ""}${(cat.pct - was.pct).toFixed(1)}</span>` : "";
+    return `<div class="cat ${moved ? "wif-changed" : ""}"><div class="nm">${esc(cat.name)}${c.mode === "points" ? "" : `<span>${fmt(cat.weight)}% of grade</span>`}</div>
+      <div class="v n ${cat.pct == null ? "none" : "gtext " + gcls(cat.pct)}">${cat.pct == null ? "not graded yet" : pct(cat.pct)}${dl}</div>
+      <div class="track"><i class="gfill ${moved ? "wif" : gcls(cat.pct)}" style="width:${w}%"></i><span class="aline" title="90% (A)"></span></div>
+      <div class="note n">${esc(notes.join(" · "))}</div></div>`;
+  }).join("");
+  const items = c.items.filter(i => i.counts).filter(i => STATE.itemFilter === "all" ? true : STATE.itemFilter === "graded" ? i.graded : !i.graded)
+    .sort(STATE.itemSort === "recent"
+      ? (a, b) => (b.graded - a.graded) || String(b.updated || "").localeCompare(String(a.updated || ""))
+      : (a, b) => String(a.due || "9").localeCompare(String(b.due || "9")));
+  const rows = items.map((i, k) => {
+    const sc = num(i.score), po = num(i.possible), zero = i.graded && sc === 0 && po > 0, colId = i.column_id;
+    const editable = colId && po > 0, hyp = colId != null && S[colId] != null ? S[colId] : null;
+    const when = i.graded && i.updated ? `<div class="hint n" style="font-size:12.5px;margin-top:4px">graded ${esc(md(D(i.updated)))} ${newTag(`g|${c.label}|${i.name}|${i.updated}`, i.updated)}</div>` : "";
+    const waiting = i.status === "NeedsGrading" || i.status === "Submitted";
+    let val;
+    if (hyp != null) val = `${i.graded && sc != null ? `<span class="was n">${fmt(sc)}</span>` : ""}${wifPill(hyp, po)}`;
+    else if (i.graded && sc != null) val = scorePill(sc, po);
+    else val = (waiting ? `<span class="pill-s sub">Submitted</span>` : "") + (editable ? `<span class="try-slot n">— <span class="of">/ ${fmt(po)}</span></span>` : `<span class="pill-s wait">Not yet</span>`);
+    const cell = editable ? `<span class="score-btn" role="button" tabindex="0" data-wif="${esc(colId)}" data-po="${po}" title="What-if: type a score or %">${val}</span>` : val;
+    return `<tr class="${hyp != null ? "wif-row" : ""}"><td><div style="font-weight:700">${esc(i.name)} ${zero ? '<span class="pill-s zero">Zero</span>' : ""}${i.from_syllabus ? ' <span class="pill-s sub">From syllabus</span>' : ""}</div>
+        <div style="display:flex;gap:14px;margin-top:3px">${i.url ? `<a class="open-link" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open ${extIcon}</a>` : ""}
+        ${i.graded && i.column_id ? `<button class="linkbtn" data-fb="${esc(i.course_id)}|${esc(i.column_id)}|fb-${k}">Grader feedback</button>` : ""}</div><div id="fb-${k}"></div></td>
+      <td style="color:var(--ink-2)">${esc(i.category || "—")}</td><td class="r">${cell}${hyp == null ? when : ""}</td></tr>`;
+  }).join("");
+  const addedRows = ((W && W.added) || []).map((a, n) => `<tr class="wif-row"><td><div style="font-weight:700">${esc(a.name)}</div>
+      <button class="linkbtn" data-wifdel="${n}">Remove</button></td>
+      <td style="color:var(--ink-2)">${esc((R && R.added[n] && R.added[n].category) || a.category || "All graded work")}</td><td class="r">${wifPill(a.score, a.possible)}</td></tr>`).join("");
+  const catOf = i => c.mode === "points" ? (i.bb_category || "Other") : i.category;
+  const catNames = c.mode === "points"
+    ? [...new Set(c.items.filter(i => i.counts && num(i.possible) > 0).map(catOf))].sort()
+    : c.categories.map(x => x.name);
+  const usualTotal = Object.fromEntries(catNames.map(n => {
+    const counts = {};
+    c.items.filter(i => i.counts && catOf(i) === n && num(i.possible) > 0).forEach(i => counts[num(i.possible)] = (counts[num(i.possible)] || 0) + 1);
+    const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    return [n, best ? +best[0] : ""];
+  }));
+  STATE.wifTotals = usualTotal;
+  const pickCat = catNames.includes(STATE.wifCat) ? STATE.wifCat : catNames[0];   // per class, not carried over
+  const bar = on ? `<div class="wif-bar" role="status" aria-label="What-if grade, not saved"><span class="k">What-if</span>
+      <span class="nums n">${pct(c.grade, 2)} → <b>${pct(grade, 2)}</b>${d == null ? "" : `<span class="dl">${d >= 0 ? "+" : ""}${d.toFixed(2)}</span>`}</span>
+      <button data-wifreset>Reset</button></div>` : "";
+  $("#g-detail").innerHTML = `${bar}
+    <div class="course-hero tinted ${on ? "wif" : ""}" style="--c:${col(c.slot)}">
+      <div><h2><span class="dot" style="width:14px;height:14px"></span>${esc(c.label)}</h2><div class="code">${esc(c.name)}</div></div>
+      <div class="big-grade"><div class="g n gtext ${gcls(grade)}">${grade == null ? "—" : grade.toFixed(2)}<small>%</small><span class="letter gfill ${gcls(grade)}" style="vertical-align:20px">${esc(letter || "–")}</span></div></div>
+      <div class="stats">
+        <div class="stat"><div class="k">Graded so far</div><div class="v n">${c.mode === "points" ? "By points" : fmt(on ? R.graded_weight : c.graded_weight) + "%"}</div></div>
+        ${on ? `<div class="stat"><div class="k">Real grade</div><div class="v n">${pct(c.grade, 2)}</div></div>`
+             : `<div class="stat"><div class="k">Blackboard says</div><div class="v n">${c.blackboard == null ? "No total" : pct(c.blackboard, 2)}</div></div>`}
+        <div class="stat"><div class="k">${on ? "Change" : "Difference"}</div><div class="v n ${d == null ? "" : d >= 0 ? "up" : "down"}">${d == null ? "—" : (d >= 0 ? "+" : "") + d.toFixed(2)}</div></div>
+        <div class="stat"><div class="k">Blackboard</div><div class="v" style="font-size:16px;padding-top:3px"><a class="open-link" href="${esc(c.course_url)}" target="_blank" rel="noopener noreferrer">Open course ${extIcon}</a></div></div>
+      </div>
+    </div>
+    <div class="detail-grid">
+      <div class="card"><div class="card-title">How your grade moved</div><div class="chart-box"><canvas id="trend"></canvas></div></div>
+      <div class="card"><div class="card-title">By category <span class="hint" style="font-weight:600">bar runs to 120% · line = 90%</span></div>${cats}
+        ${c.unmatched.length ? `<div class="warnbox"><b>Not counted:</b> ${esc(c.unmatched.join(", "))}. No category matches ${c.unmatched.length > 1 ? "these" : "this"}; fix it on the Weights page.</div>` : ""}</div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <div class="card-title">Assignments
+        <div class="filters">${[["all", "All"], ["graded", "Graded"], ["pending", "Not graded"]].map(([k, l]) => `<button class="fbtn" data-if="${k}" aria-pressed="${STATE.itemFilter === k}">${l}</button>`).join("")}
+          <span style="width:10px"></span>${[["recent", "Newest graded"], ["due", "By due date"]].map(([k, l]) => `<button class="fbtn" data-is="${k}" aria-pressed="${STATE.itemSort === k}">${l}</button>`).join("")}
+          <span style="width:10px"></span><button class="fbtn wif-chip" data-wifpanel aria-pressed="${!!STATE.wifPanel}" aria-expanded="${!!STATE.wifPanel}" title="Try scores without changing anything">What-if</button></div></div>
+      <div class="wif-panel" id="wif-panel" ${STATE.wifPanel ? "" : "hidden"}>
+        <select id="wa-cat" class="wif-input cat" aria-label="Category">${catNames.map(n => `<option ${n === pickCat ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
+        <input id="wa-name" class="wif-input wide" placeholder="Name (optional)" maxlength="80" aria-label="Name">
+        <span class="field"><input id="wa-score" class="wif-input sm" inputmode="decimal" placeholder="Score" aria-label="Score"><span class="unit">/</span><input id="wa-po" class="wif-input sm" inputmode="decimal" value="${esc(String(usualTotal[pickCat] ?? ""))}" placeholder="Total" aria-label="Out of"></span>
+        <button class="act wif-add-btn" data-wifadd>Add</button>
+      </div>
+      <div class="tbl-wrap"><table><thead><tr><th>Assignment</th><th>Counts toward</th><th class="r">Score</th></tr></thead><tbody>${addedRows}${rows || (addedRows ? "" : `<tr><td colspan="3">Nothing here.</td></tr>`)}</tbody></table></div>
+      ${c.source ? `<p class="hint" style="margin:12px 2px 0">${esc(c.source)}</p>` : ""}
+    </div>`;
+  drawTrend(c, on ? grade : null);
+}
+
+/* ---- what-if grades (like Canvas): try any score and watch the grade move ----
+   The numbers come from the server, which runs the exact same weighting as your real
+   grade with your guesses swapped in. Nothing is stored or sent to Blackboard; leaving
+   the page or pressing "Back to real grade" forgets them. */
+const WIF = {};                                        // course key -> {scores, added, res}
+const wifOf = key => (WIF[key] ||= { scores: {}, added: [], res: null });
+const wifActive = key => !!WIF[key] && (Object.keys(WIF[key].scores).length > 0 || WIF[key].added.length > 0);
+const curGradeCourse = () => VIEW.courses.find(x => x.slot === STATE.course) || VIEW.courses[0];
+const onGradesPage = () => (location.hash.split("/")[1] || "overview") === "grades";
+function wifPill(s, p) {
+  const q = p ? s / p * 100 : null;
+  return `<span class="gpill n wif">${fmt(s)}${p ? `<span class="of">/ ${fmt(p)}</span>` : ""}${q != null ? ` · ${q.toFixed(0)}%` : ""}</span>`;
+}
+async function wifRun(key) {
+  const w = wifOf(key);
+  if (!wifActive(key)) w.res = null;
+  else {
+    try {
+      w.res = await api("/api/whatif", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key, scores: w.scores, added: w.added }) });
+    } catch (e) { toast(e.message); }
+  }
+  if (onGradesPage()) renderPage("grades");
+}
+function parseScore(raw, po) {
+  const t = String(raw).trim().replace(",", ".");
+  if (t === "") return "";
+  let n = parseFloat(t);
+  if (!isFinite(n) || n < 0) return null;
+  if (t.endsWith("%")) n = n / 100 * po;
+  return Math.round(n * 100) / 100;
+}
+function wifEdit(cell) {
+  const colId = cell.dataset.wif, po = +cell.dataset.po, c = curGradeCourse(), W = wifOf(c.key);
+  cell.innerHTML = `<input class="wif-input" inputmode="decimal" value="${W.scores[colId] ?? ""}" placeholder="score" aria-label="What-if score out of ${po}"><span class="of n"> / ${fmt(po)}</span>`;
+  const inp = cell.querySelector("input"); inp.focus(); inp.select();
+  let done = false;
+  const finish = save => {
+    if (done) return;
+    if (save) {
+      const n = parseScore(inp.value, po);
+      if (n === null) { toast("Try 45 or 90%"); inp.focus(); return; }
+      if (n === "") delete W.scores[colId]; else W.scores[colId] = n;
+    }
+    done = true; wifRun(c.key);
+  };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); finish(true); } else if (e.key === "Escape") finish(false); });
+  inp.addEventListener("blur", () => finish(true));
+  inp.addEventListener("click", e => e.stopPropagation());
+}
+document.addEventListener("click", e => {
+  const t = e.target;
+  const cell = t.closest?.("[data-wif]");
+  if (cell && !cell.querySelector("input")) { wifEdit(cell); return; }
+  if (!VIEW || !onGradesPage()) return;
+  const c = curGradeCourse();
+  if (t.closest?.("[data-wifreset]")) { delete WIF[c.key]; renderPage("grades"); toast("Reset"); return; }
+  if (t.closest?.("[data-wifdel]")) { wifOf(c.key).added.splice(+t.closest("[data-wifdel]").dataset.wifdel, 1); wifRun(c.key); return; }
+  if (t.closest?.("[data-wifpanel]")) { STATE.wifPanel = !STATE.wifPanel; renderPage("grades"); return; }
+  if (t.closest?.("[data-wifadd]")) {
+    const po = parseScore($("#wa-po").value, 0), sc = parseScore($("#wa-score").value, po || 0);
+    if (!(po > 0) || sc === null || sc === "") { toast("Add a score and a total"); return; }
+    const cat = $("#wa-cat")?.value || "";
+    wifOf(c.key).added.push({ name: $("#wa-name").value.trim() || cat || "Extra", category: cat, possible: po, score: sc });
+    wifRun(c.key); return;
+  }
+});
+document.addEventListener("change", e => {    // picking a category fills in what it's usually out of
+  if (e.target.id !== "wa-cat") return;
+  STATE.wifCat = e.target.value;
+  const t = (STATE.wifTotals || {})[e.target.value];
+  if (t) $("#wa-po").value = t;
+});
+document.addEventListener("keydown", e => {   // the score cells are keyboard-reachable too
+  const cell = e.target.closest?.("[data-wif]");
+  if (cell && !cell.querySelector("input") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); wifEdit(cell); }
+});
+function drawTrend(c, wif = null) {
+  if (!window.Chart || !c.history?.length) { $("#trend").outerHTML = `<div class="empty">No history yet.</div>`; return; }
+  const color = cssVar(`--c${c.slot % 5}`), ink = cssVar("--ink-2"), hair = cssVar("--hair") || "rgba(0,0,0,.08)";
+  const vals = c.history.map(p => p.grade), W = wif != null, all = W ? [...vals, wif] : vals, wcol = cssVar("--wif"),
+    lo = Math.min(85, Math.floor(Math.min(...all) - 2)), hi = Math.max(101, Math.ceil(Math.max(...all) + 1));
+  CHARTS.push(new Chart($("#trend"), {
+    type: "line",
+    data: { labels: [...c.history.map(p => md(new Date(p.date + "T12:00"))), ...(W ? ["What-if"] : [])],
+      datasets: [
+        { data: W ? [...vals, null] : vals, borderColor: color, backgroundColor: color + "22", fill: true, tension: .3, borderWidth: 2.5, pointRadius: 3.5, pointHoverRadius: 6, pointBackgroundColor: color },
+        { data: all.map(() => 90), borderColor: ink, borderDash: [5, 5], borderWidth: 1.4, pointRadius: 0, fill: false },
+        ...(W ? [{ data: [...vals.map((x, k) => k === vals.length - 1 ? x : null), wif], borderColor: wcol, borderDash: [6, 4], borderWidth: 2.5,
+          pointRadius: [...vals.map(() => 0), 7], pointBackgroundColor: wcol, pointBorderColor: wcol, fill: false }] : []),
+      ] },
+    options: { responsive: true, maintainAspectRatio: false, animation: { duration: 400 },
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { display: false },
+        tooltip: { filter: i => i.datasetIndex === 0 || (i.datasetIndex === 2 && i.dataIndex === all.length - 1), callbacks: { label: i => ` ${i.parsed.y.toFixed(2)}%${i.datasetIndex === 2 ? " (what-if)" : ""}` },
+          titleFont: { family: cssVar("--font"), weight: "700" }, bodyFont: { family: cssVar("--font"), weight: "700", size: 14 }, padding: 10, displayColors: false } },
+      scales: { y: { min: lo, max: hi, ticks: { color: ink, font: { family: cssVar("--font"), weight: "600" }, callback: v => v + "%" }, grid: { color: hair }, border: { display: false } },
+                x: { ticks: { color: ink, font: { family: cssVar("--font"), weight: "600" }, maxTicksLimit: 7, maxRotation: 0 }, grid: { display: false }, border: { display: false } } } }
+  }));
+}
+
+/* ---- due ---- */
+function renderDue(v) {
+  const soon = v.due.due_soon, byDay = new Map();
+  soon.forEach(r => { const k = dayKey(D(r.due_local)); (byDay.get(k) || byDay.set(k, []).get(k)).push(r); });
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const days = [...Array(v.days + 1)].map((_, k) => { const d = new Date(start); d.setDate(d.getDate() + k); return d; });
+  $("#cal").style.gridTemplateColumns = `repeat(${days.length}, minmax(64px, 1fr))`;
+  $("#cal").innerHTML = days.map(d => {
+    const rows = byDay.get(dayKey(d)) || [], k = dayKey(d), share = rows.reduce((s, r) => s + (r.impact || 0), 0);
+    return `<button class="day-cell ${rows.length ? "has" : ""} ${daysFromToday(d) === 0 ? "today" : ""}" data-day="${k}" aria-pressed="${STATE.day === k}" ${rows.length ? "" : "disabled"}>
+      <span class="dw">${esc(wd(d))}</span><span class="dn n">${d.getDate()}</span>
+      <span class="dots">${rows.slice(0, 8).map(r => `<span class="dot" style="--c:${col(r.slot)}"></span>`).join("")}</span>
+      <span class="cnt n">${rows.length ? `${rows.length} item${rows.length > 1 ? "s" : ""}` : ""}${share ? `<br>${share >= 1 ? share.toFixed(0) : share.toFixed(1)}% of grade` : ""}</span></button>`;
+  }).join("");
+  $("#cal-all").setAttribute("aria-pressed", STATE.day == null);
+  const horizon = new Date(); horizon.setDate(horizon.getDate() + v.days);
+  const submitted = STATE.hideSubmitted ? [] : v.due.submitted_waiting
+    .filter(r => D(r.due_local) >= new Date() && D(r.due_local) <= horizon).map(r => ({ ...r, submitted: true }));
+  const all = [...soon, ...submitted].sort((a, b) => a.due_local.localeCompare(b.due_local));
+  const shown = STATE.day ? all.filter(r => dayKey(D(r.due_local)) === STATE.day) : all;
+  $("#sub-toggle").setAttribute("aria-pressed", !STATE.hideSubmitted);
+  $("#sub-toggle").textContent = STATE.hideSubmitted ? "Hiding submitted" : "Showing submitted";
+  $("#due-title").textContent = STATE.day ? `${wd(D(shown[0]?.due_local || Date.now()), "long")}, ${md(D(shown[0]?.due_local || Date.now()))}` : `Next ${v.days} days`;
+  let last = null;
+  $("#due-list").innerHTML = shown.map(r => {
+    const d = D(r.due_local), k = dayKey(d), head = k !== last && !STATE.day ? `<div class="day-head">${esc(wd(d, "long"))}, ${esc(md(d))} <span>${rel(d)}</span></div>` : "";
+    last = k; return head + dueRow(r);
+  }).join("") || `<div class="empty">Nothing due in the next ${v.days} days.</div>`;
+  $("#due-flags").innerHTML = flagsHTML(v);
+  drawLoad(v, days, byDay);
+}
+function drawLoad(v, days, byDay) {
+  if (!window.Chart) return;
+  const courses = [...new Map(v.due.due_soon.map(r => [r.course, r.slot])).entries()];
+  const ink = cssVar("--ink-2"), hair = cssVar("--hair") || "rgba(0,0,0,.08)", surface = cssVar("--surface");
+  CHARTS.push(new Chart($("#load-chart"), {
+    type: "bar",
+    data: { labels: days.map(d => `${wd(d).slice(0, 2)} ${d.getDate()}`),
+      datasets: courses.map(([name, slot]) => ({ label: name, backgroundColor: cssVar(`--c${(slot ?? 0) % 5}`), borderColor: surface, borderWidth: 1.5, borderRadius: 4,
+        data: days.map(d => (byDay.get(dayKey(d)) || []).filter(r => r.course === name).reduce((s, r) => s + (r.impact || 0), 0)) })) },
+    options: { responsive: true, maintainAspectRatio: false, animation: { duration: 400 },
+      plugins: { legend: { position: "bottom", labels: { color: ink, boxWidth: 12, boxHeight: 12, useBorderRadius: true, borderRadius: 3, font: { family: cssVar("--font"), weight: "700" } } },
+        tooltip: { titleFont: { family: cssVar("--font") }, bodyFont: { family: cssVar("--font"), weight: "700" }, callbacks: { label: i => ` ${i.dataset.label}: ${i.parsed.y.toFixed(1)}% of final grade` } } },
+      scales: { x: { stacked: true, ticks: { color: ink, font: { family: cssVar("--font"), weight: "600", size: 11 }, maxRotation: 0, autoSkip: true }, grid: { display: false }, border: { display: false } },
+                y: { stacked: true, ticks: { color: ink, callback: x => x + "%", font: { family: cssVar("--font"), weight: "600" } }, grid: { color: hair }, border: { display: false } } } }
+  }));
+}
+
+/* ---- announcements ---- */
+/* Dates, weekdays and clock times get a highlight so deadlines jump out. */
+const MONTH = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?";
+const WHEN_RE = new RegExp([
+  `\\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day(?:,?\\s+${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?)?(?:\\s+at\\s+\\d{1,2}(?::\\d{2})?\\s?(?:[AaPp]\\.?[Mm]\\.?)?)?`,
+  `\\b${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?\\b`,
+  `\\b\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?\\b`,
+  `\\b\\d{1,2}:\\d{2}\\s?(?:[AaPp]\\.?[Mm]\\.?)?`,
+].join("|"), "g");
+function formatPost(text) {
+  const lines = String(text || "").split(/\n+/).map(s => s.trim()).filter(Boolean);
+  return lines.map((ln, k) => {
+    // escape, link URLs, then highlight dates only in the text between tags
+    const html = linkify(ln).split(/(<[^>]+>[^<]*<\/a>)/).map(part =>
+      part.startsWith("<a ") ? part : part.replace(WHEN_RE, m => `<mark class="when">${m}</mark>`)).join("");
+    const cls = k === 0 && /^(hi|hello|dear|good (morning|afternoon|evening))\b/i.test(ln) ? "greet"
+      : k === lines.length - 1 && ln.length < 40 ? "sign" : "";
+    return `<p${cls ? ` class="${cls}"` : ""}>${html}</p>`;
+  }).join("");
+}
+function renderNews(v) {
+  const names = ["All", ...new Set(v.announcements.map(a => a.course))];
+  if (!names.includes(STATE.newsFilter)) STATE.newsFilter = "All";
+  const slotOf = Object.fromEntries(v.announcements.map(a => [a.course, a.slot]));
+  $("#news-sub").textContent = `Everything posted in the last ${v.ann_days} days, newest first.${v.announcements_blocked.length ? ` Can't read: ${v.announcements_blocked.join("; ")}.` : ""}`;
+  $("#news-filters").innerHTML = names.map(nm => `<button class="fbtn" data-nf="${esc(nm)}" aria-pressed="${nm === STATE.newsFilter}">${nm === "All" ? "" : `<span class="dot" style="--c:${col(slotOf[nm])}"></span>`}${esc(nm)}</button>`).join("");
+  const list = v.announcements.map((a, k) => ({ a, k })).filter(({ a }) => STATE.newsFilter === "All" || a.course === STATE.newsFilter);
+  if (!list.some(x => x.k === STATE.post)) STATE.post = list[0]?.k ?? 0;
+  $("#msg-list").innerHTML = list.map(({ a, k }) => {
+    const d = D(a.posted_local);
+    return `<a class="msg" href="#/news/${k}" style="--c:${col(a.slot)}" aria-current="${k === STATE.post}">
+      <div class="top"><span>${esc(a.course)}</span><span>${newTag(`a|${a.course}|${a.title}|${a.posted_local}`, a.posted_local)} ${esc(md(d))}</span></div>
+      <div class="title">${esc(a.title)}</div><div class="snip">${esc(a.body.replace(/\s+/g, " ").slice(0, 160))}</div></a>`;
+  }).join("") || `<div class="empty">No announcements.</div>`;
+  const a = v.announcements[STATE.post];
+  $("#reader").innerHTML = a ? `
+    <div class="reader-head tinted" style="--c:${col(a.slot)}">
+      <div class="who"><span class="dot" style="--c:${col(a.slot)}"></span>${esc(a.course)} ${newTag(`a|${a.course}|${a.title}|${a.posted_local}`, a.posted_local)}</div>
+      <h2>${esc(a.title)}</h2><div class="when">${esc(wd(D(a.posted_local), "long"))}, ${esc(md(D(a.posted_local)))} at ${esc(hm(D(a.posted_local)))} · ${rel(D(a.posted_local))}</div>
+    </div><div class="reader-body">${formatPost(a.body)}</div>` : "";
+  $("#reader").style.setProperty("--c", a ? col(a.slot) : "var(--muted)");
+}
+
+/* ---- weights ---- */
+function renderWeights(v) {
+  const wc = v.courses.filter(c => c.mode !== "points");
+  const c = wc.find(x => x.slot === STATE.wcourse) || wc[0]; if (c) STATE.wcourse = c.slot;
+  $("#w-side").innerHTML = v.courses.map(x => `
+    <a class="side-item" href="#/weights/${x.slot}" style="--c:${col(x.slot)}" aria-current="${c && x.slot === c.slot}">
+      <span class="nm"><span class="dot"></span>${esc(x.label)}</span>
+      <span class="sub">${x.mode === "points" ? "Total points, no weights" : `${x.rule.categories.length} categories`}</span></a>`).join("");
+  $("#w-detail").innerHTML = !c ? `<div class="card empty">No weighted courses.</div>` : `
+    <div class="card wcard" data-key="${esc(c.key)}">
+      <div class="card-title"><span style="display:flex;gap:9px;align-items:center"><span class="dot" style="--c:${col(c.slot)}"></span>${esc(c.label)}</span></div>
+      <div class="tbl-wrap"><table class="wtable"><thead><tr><th>Category</th><th>Weight %</th><th>Average</th><th>Drop lowest</th></tr></thead><tbody>
+      ${c.rule.categories.map((cat, i) => `<tr data-i="${i}">
+        <td><div style="font-weight:700">${esc(cat.name)}</div><div class="match">${esc([...(cat.match || []).map(x => `name has "${x}"`), ...(cat.category || []).map(x => `category "${x}"`)].join(" · "))}${cat.from_course ? ` · from ${esc(cat.from_course)}` : ""}</div></td>
+        <td><input type="number" min="0" max="100" step="0.5" value="${cat.weight}" data-k="weight" aria-label="${esc(cat.name)} weight"></td>
+        <td><select data-k="mode" aria-label="${esc(cat.name)} averaging"><option value="points" ${cat.mode !== "percent" ? "selected" : ""}>By points</option><option value="percent" ${cat.mode === "percent" ? "selected" : ""}>By item %</option></select></td>
+        <td><input type="number" min="0" max="10" step="1" value="${cat.drop_lowest || 0}" data-k="drop_lowest" aria-label="${esc(cat.name)} lowest dropped"></td></tr>`).join("")}
+      </tbody></table></div>
+      <div class="sumbar"><span class="sum n"></span><button class="btn primary small" data-save="${esc(c.key)}">Save weights</button></div>
+      <ul class="problems"></ul>
+      ${c.source ? `<p class="hint" style="margin:12px 2px 0">${esc(c.source)}</p>` : ""}
+    </div>`;
+  const card = document.querySelector(".wcard"); if (card) updateSum(card);
+  api("/api/weights").then(w => { $("#json").value = JSON.stringify(w, null, 2); });
+  $("#json-path").textContent = v.weights_path ? `File: ${v.weights_path}` : "";
+  $("#json-problems").innerHTML = (v.weights_problems || []).map(p => `<li>${esc(p)}</li>`).join("");
+}
+function updateSum(card) {
+  const t = [...card.querySelectorAll('input[data-k="weight"]')].reduce((s, i) => s + (Number(i.value) || 0), 0);
+  const el = card.querySelector(".sum"); el.textContent = `Total ${fmt(t)} / 100`; el.classList.toggle("bad", Math.abs(t - 100) > 0.01);
+}
+async function saveRules(rules, problemsEl) {
+  try { render(await api("/api/weights", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rules) })); toast("Saved. Grades recalculated."); }
+  catch (e) { problemsEl.innerHTML = (e.body?.problems || [e.message]).map(p => `<li>${esc(p)}</li>`).join(""); }
+}
+
+/* ---- freshness + warnings: never silently stale ---- */
+function renderHealth(v) {
+  const errs = v.fetch_errors || [], f = v.freshness || {};
+  $("#warn-banner").innerHTML = errs.length ? `<div class="wrap"><div class="alert warn" style="margin:14px 0 0">
+      <svg><use href="#i-warn"/></svg><div class="t">Some parts couldn't update from Blackboard, so they show older data</div>
+      <div class="d">${errs.map(e => `${esc(e.course)}: ${esc(e.part)}${e.showing_data_from ? ` (showing data from ${esc(md(D(e.showing_data_from)))}, ${esc(hm(D(e.showing_data_from)))})` : ""}`).join(" · ")}. Press Refresh to try again.</div></div></div>` : "";
+  const age = t => t ? `${md(D(t))} ${hm(D(t))}` : "never";
+  $("#foot").textContent = `${v.student}${v.term ? " · " + v.term : ""} · grades & announcements ${age(f.grades)} · course outlines ${age(f.outlines)} · class meetings ${age(f.calendar)}`;
+}
+
+/* ---- badges you can dismiss: opening a tab marks it seen ---- */
+const DAY3 = () => new Date(Date.now() - 3 * 864e5).toISOString();
+function urgentKeys(v) { return v.due.due_soon.filter(r => daysFromToday(D(r.due_local)) <= 3).map(r => `${r.course}|${r.item}`); }
+function badges(v) {
+  const seen = v.seen || {};
+  const set = (id, n) => { const b = $(id); if (b) { b.hidden = !n; b.textContent = n; } };
+  set("#news-badge", v.announcements.filter(a => a.posted_local > (seen.news || DAY3())).length);
+  const dismissed = new Set((seen.due || "").split("\n"));
+  set("#due-badge", urgentKeys(v).filter(k => !dismissed.has(k)).length);
+}
+async function markSeen(page) {
+  if (!VIEW) return;
+  const key = { news: "news", due: "due" }[page]; if (!key) return;
+  const value = key === "news" ? (VIEW.announcements[0]?.posted_local || new Date().toISOString())
+    : urgentKeys(VIEW).join("\n");
+  if ((VIEW.seen || {})[key] === value) return;
+  try {
+    const r = await api("/api/seen", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, value }) });
+    VIEW.seen = r.seen; badges(VIEW);
+  } catch { /* not worth interrupting for */ }
+}
+
+/* ---- classes ---- */
+const ICON_PATHS = {
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/>',
+  test: '<path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/>',
+  tool: '<path d="M14 7l3-3 3 3-3 3M17 4v9a4 4 0 0 1-4 4H4"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  doc: '<path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+  other: '<circle cx="12" cy="12" r="8"/>',
+};
+function kindOf(type) {
+  const t = type || "";
+  if (t.includes("folder") || t.includes("lesson")) return ["folder", "Folder"];
+  if (t.includes("x-bb-file")) return ["file", "File"];
+  if (t.includes("asmt") || t.includes("assignment")) return ["test", "Assignment / test"];
+  if (t.includes("blti") || t.includes("lti")) return ["tool", "Tool (zyBooks etc.)"];
+  if (t.includes("externallink")) return ["link", "Web link"];
+  if (t.includes("document")) return ["doc", "Page"];
+  return ["other", t.replace("resource/x-bb-", "") || "Item"];
+}
+const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[k]}</svg>`;
+const dlIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+
+function renderClasses(v) {
+  const classes = v.classes || [];
+  if (!STATE.clsCourse) return renderClassGrid(v, classes);
+  const c = classes.find(x => x.course_id === STATE.clsCourse);
+  if (!c) { location.hash = "#/classes"; return; }
+  renderClassView(v, c);
+}
+
+function renderClassGrid(v, classes) {
+  $("#cls-title").textContent = "Classes";
+  $("#cls-sub").textContent = "Every class and everything posted in it. Open items in Blackboard or download files here.";
+  $("#cls-actions").innerHTML = "";
+  const now = new Date();
+  const card = c => {
+    const kinds = c.contents.reduce((m, x) => { const k = kindOf(x.type)[0]; m[k] = (m[k] || 0) + 1; return m; }, {});
+    const next = (v.due_items || []).filter(d => d.course === c.label && !d.graded && (d.status || "").toLowerCase() !== "needsgrading" && D(d.due) > now)
+      .sort((a, b) => a.due.localeCompare(b.due))[0];
+    const post = v.announcements.find(a => a.course === c.label);
+    return `<a class="cls-card ${c.slot == null ? "" : "tinted"}" href="#/classes/${esc(c.course_id)}" style="--c:${col(c.slot)};${c.slot == null ? "background:var(--surface)" : ""}">
+      <div class="top"><div><h3><span class="dot"></span>${esc(c.label)}</h3><div class="code">${esc(c.name)}</div></div>
+        ${c.grade == null ? "" : `<span class="gpill n ${gcls(c.grade)}" style="font-size:16px">${c.grade.toFixed(1)}%</span>`}</div>
+      <div class="counts">${kinds.folder ? `<span class="cnt-chip">${kinds.folder} folders</span>` : ""}${kinds.file ? `<span class="cnt-chip">${kinds.file} files</span>` : ""}${(kinds.test || 0) + (kinds.tool || 0) ? `<span class="cnt-chip">${(kinds.test || 0) + (kinds.tool || 0)} assignments</span>` : ""}${!c.contents.length ? `<span class="cnt-chip">No content</span>` : ""}</div>
+      ${next ? `<div class="line">Next due <b>${esc(next.item)}</b> · ${esc(md(D(next.due)))}</div>` : ""}
+      ${post ? `<div class="line">Latest post <b>${esc(post.title)}</b></div>` : ""}
+    </a>`;
+  };
+  const acad = classes.filter(c => c.academic), other = classes.filter(c => !c.academic);
+  $("#cls-body").innerHTML = `<div class="cls-group">Your classes</div><div class="cls-grid">${acad.map(card).join("")}</div>` +
+    (other.length ? `<div class="cls-group">Programs and other courses</div><div class="cls-grid">${other.map(card).join("")}</div>` : "");
+}
+
+function renderClassView(v, c) {
+  const kids = new Map(); c.contents.forEach(x => { const p = x.parent || "root"; (kids.get(p) || kids.set(p, []).get(p)).push(x); });
+  kids.forEach(list => list.sort((a, b) => (a.position ?? 0) - (b.position ?? 0)));
+  const byId = Object.fromEntries(c.contents.map(x => [x.id, x]));
+  const folder = STATE.clsFolder && byId[STATE.clsFolder] ? STATE.clsFolder : null;
+  const path = []; for (let f = folder; f; f = byId[f]?.parent) path.unshift(byId[f]);
+  const open = new Set(path.map(p => p.id));
+  const base = `#/classes/${c.course_id}`;
+  $("#cls-title").innerHTML = `<a href="#/classes" style="color:var(--muted)">Classes</a> <span style="color:var(--muted)">/</span> ${esc(c.label)}`;
+  $("#cls-sub").textContent = c.name;
+  $("#cls-actions").innerHTML = `<input class="search" id="cls-q" type="search" placeholder="Search this class…" value="${esc(STATE.clsQuery || "")}" aria-label="Search this class">
+    ${c.academic ? `<a class="btn small" href="#/grades/${c.slot}">Grades</a>` : ""}
+    <button class="btn small" data-clsref="${esc(c.course_id)}" title="Fetch this class's folders and files again now">Refresh this class</button>
+    <a class="btn primary small" href="${esc(c.course_url)}" target="_blank" rel="noopener noreferrer">Open in Blackboard ${extIcon}</a>`;
+
+  const tree = (parent, depth) => (kids.get(parent) || []).filter(x => kindOf(x.type)[0] === "folder").map(x => `
+    <a href="${base}/${esc(x.id)}" aria-current="${x.id === folder}">${icon("folder")}<span>${esc(x.title)}</span></a>
+    ${open.has(x.id) && (kids.get(x.id) || []).some(k => kindOf(k.type)[0] === "folder") ? `<div class="kids">${tree(x.id, depth + 1)}</div>` : ""}`).join("");
+
+  const q = (STATE.clsQuery || "").trim().toLowerCase();
+  const items = q ? c.contents.filter(x => (x.title || "").toLowerCase().includes(q) || (x.file || "").toLowerCase().includes(q))
+                  : (kids.get(folder || "root") || []);
+  const where = x => { const p = []; for (let f = x.parent; f; f = byId[f]?.parent) p.unshift(byId[f]?.title); return p.join(" › "); };
+  const rows = items.map(x => {
+    const [k, label] = kindOf(x.type), due = x.due ? ` · due ${md(D(x.due))}, ${hm(D(x.due))}` : "";
+    const meta = q ? `${label} · in ${where(x) || "top level"}${due}` : `${label}${x.file && x.file !== x.title ? ` · ${x.file}` : ""}${due}`;
+    const openUrl = x.link || x.url;
+    const acts = k === "folder" ? `<span class="act">Open folder ›</span>`
+      : `${k === "file" ? `<button class="act primary" data-dl="${esc(c.course_id)}|${esc(x.id)}">${dlIcon} Download</button>` : ""}
+         ${k === "doc" ? `<button class="act" data-att="${esc(c.course_id)}|${esc(x.id)}">${dlIcon} Files</button>` : ""}
+         ${openUrl ? `<a class="act" href="${esc(openUrl)}" target="_blank" rel="noopener noreferrer">${k === "link" ? "Visit" : "Open"} ${extIcon}</a>` : ""}`;
+    const tag = k === "folder" ? `a class="row folder" href="${base}/${esc(x.id)}"` : `div class="row"`;
+    return `<${tag} style="--c:${col(c.slot)}"><span class="ic">${icon(k)}</span>
+      <span class="t">${esc(x.title)}${x.hidden ? '<span class="hidden-tag">Hidden</span>' : ""}</span>
+      <span class="acts">${acts}</span><span class="m">${esc(meta)}</span>
+      ${x.body && k !== "folder" ? `<div class="body">${esc(x.body)}</div>` : ""}
+      <div class="att-list" id="att-${esc(x.id)}"></div></${k === "folder" ? "a" : "div"}>`;
+  }).join("") || `<div class="empty">${q ? "Nothing matches." : "This folder is empty."}</div>`;
+
+  const crumbs = q ? `<div class="crumbs">${items.length} result${items.length === 1 ? "" : "s"} for “${esc(STATE.clsQuery)}”</div>`
+    : `<div class="crumbs"><a href="${base}">${esc(c.label)}</a>${path.map(p => ` › <a href="${base}/${esc(p.id)}">${esc(p.title)}</a>`).join("")}</div>`;
+  $("#cls-body").innerHTML = !c.contents.length
+    ? `<div class="card empty">Blackboard shows no content in this class. <a class="open-link" href="${esc(c.course_url)}" target="_blank" rel="noopener noreferrer">Open it in Blackboard ${extIcon}</a></div>`
+    : `<div class="outline"><nav class="card tree" style="--c:${col(c.slot)}" aria-label="Folders"><a href="${base}" aria-current="${!folder}">${icon("folder")}<span>All content</span></a>${tree("root", 0)}</nav>
+       <div class="card">${crumbs}${rows}</div></div>`;
+}
+
+/* ---- calendar: gradebook due dates + Blackboard class meetings ---- */
+function renderCalendar(v) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  if (!STATE.calMonth) STATE.calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+  if (!STATE.calDay) STATE.calDay = dayKey(today);
+  if (STATE.showMeet === undefined) STATE.showMeet = true;
+  const m = STATE.calMonth;
+  $("#cal-month").textContent = m.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  $("#cal-meet").setAttribute("aria-pressed", STATE.showMeet);
+  const byDay = new Map(), add = (d, e) => { const k = dayKey(d); (byDay.get(k) || byDay.set(k, []).get(k)).push(e); };
+  (v.due_items || []).forEach(d => add(D(d.due), { kind: "due", d }));
+  (v.calendar || []).forEach(e => { if (e.type !== "Course" || STATE.showMeet) add(D(e.start), { kind: e.type === "Course" ? "meet" : "other", e }); });
+  byDay.forEach(list => list.sort((a, b) => (a.kind === "due" ? 0 : 1) - (b.kind === "due" ? 0 : 1)));
+  const start = new Date(m); start.setDate(1 - ((m.getDay() + 6) % 7));        // Monday on/before the 1st
+  const cells = [...Array(42)].map((_, k) => { const d = new Date(start); d.setDate(start.getDate() + k); return d; });
+  const done = d => d.graded || (d.status || "").toLowerCase() === "needsgrading";
+  const chip = x => x.kind === "due"
+    ? `<span class="ev due ${done(x.d) ? "done" : ""}" style="--c:${col(x.d.slot)}" title="${esc(x.d.course)}: ${esc(x.d.item)}">${esc(x.d.item)}</span>`
+    : x.kind === "meet" ? `<span class="ev meet" style="--c:${col(x.e.slot)}">${esc(hm(D(x.e.start)))} ${esc(x.e.course)}</span>`
+    : `<span class="ev other">${esc(x.e.title || "Event")}</span>`;
+  $("#month").innerHTML = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => `<div class="dow">${d}</div>`).join("") +
+    cells.map(d => {
+      const k = dayKey(d), list = byDay.get(k) || [];
+      return `<button class="mday ${d.getMonth() !== m.getMonth() ? "out" : ""} ${k === dayKey(today) ? "today" : ""}" data-cday="${k}" aria-pressed="${k === STATE.calDay}">
+        <span class="dn n">${d.getDate()}</span>${list.slice(0, 3).map(chip).join("")}${list.length > 3 ? `<span class="more">+${list.length - 3} more</span>` : ""}</button>`;
+    }).join("");
+  // the selected day, in detail
+  const sel = cells.find(d => dayKey(d) === STATE.calDay) || today, list = byDay.get(dayKey(sel)) || [];
+  $("#day-title").textContent = `${wd(sel, "long")}, ${md(sel)}`;
+  $("#day-list").innerHTML = list.map(x => {
+    if (x.kind !== "due") {
+      const e = x.e, end = e.end ? `–${hm(D(e.end))}` : "";
+      return `<div class="alert" style="background:color-mix(in srgb, ${col(e.slot)} var(--tint), var(--surface))"><span class="dot" style="--c:${col(e.slot)};margin-top:6px"></span>
+        <div class="t">${esc(x.kind === "meet" ? `${e.course} class` : e.title)}</div><div class="d">${esc(hm(D(e.start)))}${esc(end)}${e.location ? ` · ${esc(e.location)}` : ""}</div></div>`;
+    }
+    const d = x.d, sc = num(d.score), po = num(d.possible), past = D(d.due) < new Date();
+    const status = d.graded && sc != null ? scorePill(sc, po)
+      : (d.status || "").toLowerCase() === "needsgrading" ? `<span class="pill-s sub">Submitted</span>`
+      : past ? `<span class="pill-s zero">Not turned in</span>` : `<span class="pill-s wait">Due ${esc(hm(D(d.due)))}</span>`;
+    const tag = d.url ? "a" : "div";
+    return `<${tag} class="due-link tinted" style="--c:${col(d.slot)}" ${d.url ? `href="${esc(d.url)}" target="_blank" rel="noopener noreferrer"` : ""}>
+      <span class="date-badge n"><span>${esc(wd(D(d.due)))}</span><b>${D(d.due).getDate()}</b></span>
+      <span class="what">${esc(d.item)}</span><span class="go">${status}${!d.graded && d.impact ? impactChip(d.impact) : ""}${d.url ? extIcon : ""}</span>
+      <span class="meta">${esc(d.course)} · ${esc(hm(D(d.due)))}</span></${tag}>`;
+  }).join("") || `<div class="empty">Nothing on this day.</div>`;
+  const labels = [...new Map((v.due_items || []).map(d => [d.course, d.slot])).entries()].filter(([, s]) => s != null);
+  $("#cal-key").innerHTML = labels.map(([n, s]) => `<div class="key-row"><span class="dot" style="--c:${col(s)}"></span>${esc(n)}</div>`).join("") +
+    `<p style="margin:10px 0 0">Solid = due · faded and crossed out = done or submitted · light = class meeting.</p>`;
+}
+
+/* ---- "New" tags: hover (or circle the cursor) to dismiss ----
+   Charging needs about a second of hovering, or less if the cursor keeps moving, so
+   simply passing over a row never dismisses it. Leaving early drains the charge. */
+let ACKED = new Set();
+function newTag(key, when) {
+  if (!when || !isNew(when) || ACKED.has(key)) return "";
+  return `<span class="new" data-ack="${esc(key)}" title="Hover to dismiss"><span>New</span></span>`;
+}
+const CHARGE = { dwellMs: 1100, movePx: 650, drainMs: 700 };
+const charging = new Map();   // pill -> {p, inside}
+let hoverRow = null, lastPt = null, lastT = 0, raf = 0;
+const ROW_SEL = ".graded-row, .post-mini, .msg, .reader-head, tr, .alert";
+document.addEventListener("pointermove", e => {
+  if (e.pointerType === "touch") return;
+  const row = e.target.closest?.(ROW_SEL);
+  const pill = row?.querySelector(".new[data-ack]:not(.done)");
+  if (pill && lastPt && row === hoverRow) {
+    const st = charging.get(pill) || { p: 0 };
+    st.p += Math.hypot(e.clientX - lastPt.x, e.clientY - lastPt.y) / CHARGE.movePx;   // circling speeds it up
+    charging.set(pill, st);
+  }
+  hoverRow = pill ? row : null; lastPt = { x: e.clientX, y: e.clientY };
+  if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(tick); }
+});
+document.addEventListener("pointerleave", () => { hoverRow = null; }, true);
+function tick(now) {
+  const dt = Math.min(now - lastT, 100); lastT = now;
+  const active = hoverRow?.querySelector(".new[data-ack]:not(.done)");
+  if (active && !charging.has(active)) charging.set(active, { p: 0 });
+  for (const [pill, st] of charging) {
+    if (!pill.isConnected) { charging.delete(pill); continue; }
+    st.p += pill === active ? dt / CHARGE.dwellMs : -dt / CHARGE.drainMs;
+    st.p = Math.max(0, st.p);
+    pill.style.setProperty("--p", Math.min(st.p, 1).toFixed(3));
+    pill.classList.toggle("charging", st.p > 0);
+    if (st.p >= 1) { charging.delete(pill); dismissNew(pill); }
+    else if (st.p === 0 && pill !== active) charging.delete(pill);
+  }
+  raf = charging.size || hoverRow ? requestAnimationFrame(tick) : 0;
+}
+async function dismissNew(pill) {
+  const key = pill.dataset.ack;
+  pill.classList.add("done");
+  const whole = pill.dataset.whole === "1" && pill.closest(".alert");
+  if (whole) {                                  // "Needs attention": the whole alert folds away
+    whole.style.maxHeight = whole.offsetHeight + "px";
+    setTimeout(() => whole.classList.add("dismissing"), 260);
+    setTimeout(() => {
+      const box = whole.parentElement; whole.remove();
+      if (box && !box.querySelector(".alert")) box.insertAdjacentHTML("afterbegin",
+        `<div class="alert good"><svg><use href="#i-good"/></svg><div class="t">Nothing needs attention.</div></div>`);
+    }, 700);
+  } else {
+    setTimeout(() => pill.classList.add("gone"), 220);
+    setTimeout(() => pill.remove(), 650);
+  }
+  ACKED.add(key);
+  document.querySelectorAll(`.new[data-ack="${CSS.escape(key)}"]`).forEach(p => p !== pill && p.remove());  // same item elsewhere
+  try { await api("/api/ack", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) }); }
+  catch { /* stays dismissed on this page; retried next time it's hovered */ ACKED.delete(key); }
+}
+// touch screens: a tap on the tag dismisses it
+document.addEventListener("click", e => { const p = e.target.closest?.(".new[data-ack]"); if (p) { e.preventDefault(); e.stopPropagation(); dismissNew(p); } }, true);
+
+/* ---------------- events ---------------- */
+document.addEventListener("input", e => { const c = e.target.closest(".wcard"); if (c) updateSum(c); });
+document.addEventListener("click", async e => {
+  const t = e.target;
+  const day = t.closest("[data-day]"); if (day) { STATE.day = STATE.day === day.dataset.day ? null : day.dataset.day; return renderPage("due"); }
+  if (t.closest("#cal-all")) { STATE.day = null; return renderPage("due"); }
+  if (t.closest("#sub-toggle")) { STATE.hideSubmitted = !STATE.hideSubmitted; return renderPage("due"); }
+  const cd = t.closest("[data-cday]"); if (cd) { STATE.calDay = cd.dataset.cday; return renderPage("calendar"); }
+  const cn = t.closest("[data-cal]");
+  if (cn) {
+    const m = STATE.calMonth || new Date(), k = cn.dataset.cal;
+    if (k === "prev") STATE.calMonth = new Date(m.getFullYear(), m.getMonth() - 1, 1);
+    if (k === "next") STATE.calMonth = new Date(m.getFullYear(), m.getMonth() + 1, 1);
+    if (k === "today") { const d = new Date(); STATE.calMonth = new Date(d.getFullYear(), d.getMonth(), 1); d.setHours(0,0,0,0); STATE.calDay = dayKey(d); }
+    if (k === "meet") STATE.showMeet = !STATE.showMeet;
+    return renderPage("calendar");
+  }
+  const dl = t.closest("[data-dl]");
+  if (dl) {
+    e.preventDefault(); const [cid, id] = dl.dataset.dl.split("|"); dl.disabled = true;
+    try {
+      const r = await api(`/api/attachments?course_id=${cid}&content_id=${id}`);
+      if (!r.attachments.length) toast("No file attached here. Try Open instead.");
+      else if (r.attachments.length === 1) location.href = `/api/download?course_id=${cid}&content_id=${id}&attachment_id=${r.attachments[0].id}`;
+      else showAttachments(cid, id, r.attachments);
+    } catch (err) { toast(err.message); } finally { dl.disabled = false; }
+    return;
+  }
+  const at = t.closest("[data-att]");
+  if (at) {
+    e.preventDefault(); const [cid, id] = at.dataset.att.split("|");
+    try { const r = await api(`/api/attachments?course_id=${cid}&content_id=${id}`);
+      r.attachments.length ? showAttachments(cid, id, r.attachments) : toast("No files attached to this page."); } catch (err) { toast(err.message); }
+    return;
+  }
+  const cr = t.closest("[data-clsref]");
+  if (cr) {
+    cr.disabled = true; cr.textContent = "Refreshing…";
+    try { render(await api(`/api/refresh?course_id=${cr.dataset.clsref}`, { method: "POST" })); toast("Class folders and files are up to date"); }
+    catch (err) { toast(err.message, 6000); cr.disabled = false; cr.textContent = "Refresh this class"; }
+    return;
+  }
+  const gp = t.closest("[data-gap]");
+  if (gp) {
+    e.preventDefault();
+    const [what, n] = gp.dataset.gap.split("|"), g = VIEW.syllabus_gaps[+n];
+    const rules = await api("/api/weights"), rule = rules.courses[g.course_key];
+    const clean = g.text.replace(/^[•\-–\s]+/, "").replace(/\s+/g, " ");
+    if (what === "skip") {
+      (rule.reviewed_dates ||= []).push({ date: g.start, text: clean.slice(0, 140), decision: "not an assignment", decided: new Date().toISOString().slice(0, 10) });
+    } else {
+      const off = -new Date().getTimezoneOffset(), tz = `${off >= 0 ? "+" : "-"}${String(Math.floor(Math.abs(off) / 60)).padStart(2, "0")}:${String(Math.abs(off) % 60).padStart(2, "0")}`;
+      (rule.syllabus_items ||= []).push({ name: clean.slice(0, 70), due: `${g.start}T23:59:00${tz}`, points: 0,
+        note: `Added from the syllabus audit: “${clean.slice(0, 160)}”. Edit its name, time and points on the Weights page.` });
+    }
+    gp.closest(".alert").style.opacity = .5;
+    return saveRules(rules, document.createElement("ul"));
+  }
+  const nf = t.closest("[data-nf]"); if (nf) { STATE.newsFilter = nf.dataset.nf; return renderPage("news"); }
+  const itf = t.closest("[data-if]"); if (itf) { STATE.itemFilter = itf.dataset.if; return renderPage("grades"); }
+  const its = t.closest("[data-is]"); if (its) { STATE.itemSort = its.dataset.is; return renderPage("grades"); }
+  const ak = t.closest("[data-ak]"); if (ak) { STATE.actKind = ak.dataset.ak; return renderPage("activity"); }
+  const ac = t.closest("[data-ac]"); if (ac) { STATE.actCourse = ac.dataset.ac; return renderPage("activity"); }
+  const s = t.closest("[data-save]");
+  if (s) {
+    const card = s.closest(".wcard"), rules = await api("/api/weights"), rule = rules.courses[s.dataset.save];
+    card.querySelectorAll("tr[data-i]").forEach(tr => {
+      const cat = rule.categories[+tr.dataset.i];
+      cat.weight = Number(tr.querySelector('[data-k="weight"]').value);
+      const mode = tr.querySelector('[data-k="mode"]').value; if (mode === "percent") cat.mode = "percent"; else delete cat.mode;
+      const drop = Number(tr.querySelector('[data-k="drop_lowest"]').value); if (drop > 0) cat.drop_lowest = drop; else delete cat.drop_lowest;
+    });
+    return saveRules(rules, card.querySelector(".problems"));
+  }
+  const fb = t.closest("[data-fb]");
+  if (fb) {
+    const [course_id, column_id, outId] = fb.dataset.fb.split("|"); fb.textContent = "Loading…";
+    try {
+      const r = await api(`/api/feedback?course_id=${encodeURIComponent(course_id)}&column_id=${encodeURIComponent(column_id)}`);
+      const parts = [r.grade_feedback, ...r.attempts.map(a => a.feedback)].filter(Boolean);
+      document.getElementById(outId).innerHTML = `<div class="fb">${parts.length ? linkify(parts.join("\n\n")) : "No written feedback on this one."}</div>`; fb.remove();
+    } catch (err) { fb.textContent = "Grader feedback"; toast(err.message); }
+  }
+});
+function showAttachments(cid, id, list) {
+  const box = document.getElementById(`att-${id}`); if (!box) return;
+  box.innerHTML = list.map(a => `<a class="act" href="/api/download?course_id=${cid}&content_id=${id}&attachment_id=${a.id}">${dlIcon} ${esc(a.fileName)}</a>`).join("");
+}
+document.addEventListener("input", e => {
+  if (e.target.id === "cls-q") { STATE.clsQuery = e.target.value; const pos = e.target.selectionStart; renderPage("classes");
+    const q = $("#cls-q"); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }
+});
+$("#json-save").addEventListener("click", () => {
+  let rules; try { rules = JSON.parse($("#json").value); } catch { $("#json-problems").innerHTML = "<li>That isn't valid JSON.</li>"; return; }
+  saveRules(rules, $("#json-problems"));
+});
+async function doRefresh(auto = false) {
+  const b = $("#refresh"), svg = b.querySelector("svg"), lab = b.querySelector("span");
+  if (b.disabled) return;
+  b.disabled = true; svg.classList.add("spin"); lab.textContent = auto ? "Updating" : "Refreshing";
+  try { const v = await api("/api/refresh", { method: "POST" }); render(v); if (SIGNED_OUT && !RECONNECTING) setSignedOut(false);
+    if (!auto) toast(v.refreshed === false ? "Already up to date (fetched under a minute ago)" : "Up to date with Blackboard");
+    else if (v.refreshed !== false) toast("Updated from Blackboard"); }
+  catch (e) { if (e.body?.signed_out) setSignedOut(true); else toast(e.message, 7000); throw e; }
+  finally { b.disabled = false; svg.classList.remove("spin"); lab.textContent = "Refresh"; }
+}
+
+/* ---- signed out of Blackboard: one Log in button, then it reconnects by itself ----
+   Log in opens Blackboard in a new tab. When you come back here, the page tries again.
+   Chrome saves a new sign-in to disk a little after you log in, so it retries for about
+   a minute (each try is one cheap "who am I" call to Blackboard). */
+const LOGIN_URL = "https://learn.uark.edu/";
+let SIGNED_OUT = false, RECONNECTING = false, SIGNING_IN = false;
+function setSignedOut(on, checking = false) {
+  SIGNED_OUT = on;
+  if (VIEW) { const f = D(VIEW.fetched); $("#chip-text").textContent = `Updated ${wd(f, "long")} ${hm(f)} · ${on ? "signed out, not live" : "live from Blackboard"}`; }
+  const el = $("#login-banner"); el.hidden = !on;
+  if (!on) { el.innerHTML = ""; return; }
+  el.innerHTML = `<div class="wrap"><div class="alert warn"><svg><use href="#i-warn"/></svg>
+    <div class="t">${checking === "window" ? "Sign in in the Gradebook window" : checking ? "Checking your Blackboard sign-in…" : "You're signed out of Blackboard"}
+      <div class="d" style="margin-top:2px">${checking === "window" ? "When Microsoft asks \u201cStay signed in?\u201d, choose Yes. The window closes by itself and your grades load here." : checking ? "This can take up to a minute after you log in." : `Showing data from ${esc(md(D(VIEW?.fetched || Date.now())))}, ${esc(hm(D(VIEW?.fetched || Date.now())))}. Log in, then come back here and it updates by itself. You usually won't have to type anything \u2014 your university sign-in is remembered for about 3 months.`}</div></div>
+    ${checking ? "" : `<button class="act primary" id="login-btn">Log in</button>`}</div></div>`;
+}
+async function reconnect() {
+  if (!SIGNED_OUT || RECONNECTING || SIGNING_IN) return;
+  RECONNECTING = true; setSignedOut(true, true);
+  for (const wait of [0, 4, 8, 12, 16, 20]) {          // ~60 s in all
+    await new Promise(r => setTimeout(r, wait * 1000));
+    try { await doRefresh(true); setSignedOut(false); toast("Signed in. Up to date with Blackboard."); break; }
+    catch (e) { if (!e.body?.signed_out) { setSignedOut(false); break; } }
+  }
+  RECONNECTING = false;
+  if (SIGNED_OUT) setSignedOut(true);                   // still out: show the button again
+}
+document.addEventListener("click", e => {
+  if (!e.target.closest?.("#login-btn")) return;
+  if (VIEW?.auth?.mode === "profile") profileSignIn();   // Gradebook's own sign-in window
+  else window.open(LOGIN_URL, "_blank", "noopener");   // a normal Chrome tab: that's where sign-in counts
+});
+async function profileSignIn() {
+  if (SIGNING_IN) return;
+  SIGNING_IN = true; setSignedOut(true, "window");
+  try { const v = await api("/api/signin", { method: "POST" }); render(v); setSignedOut(false); toast("Signed in. Up to date with Blackboard."); }
+  catch (e) { setSignedOut(true); toast(e.body?.error || e.message, 7000); }
+  finally { SIGNING_IN = false; }
+}
+window.addEventListener("focus", () => { if (SIGNED_OUT) reconnect(); });
+$("#refresh").addEventListener("click", () => doRefresh(false).catch(() => {}));
+
+/* Auto-update: when the page opens or you come back to the tab, refresh if the data is
+   older than AUTO_MIN minutes. The server's 60 s cooldown keeps this from spamming Blackboard. */
+const AUTO_MIN = 15;
+function maybeAutoRefresh() {
+  const at = VIEW?.freshness?.grades || VIEW?.fetched;
+  if (SIGNED_OUT) return reconnect();
+  if (at && (Date.now() - new Date(at)) / 60000 > AUTO_MIN) doRefresh(true).catch(() => {});
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") maybeAutoRefresh(); });
+
+/* Hold a due card to mark it done yourself (for work Blackboard can't confirm yet:
+   zyBooks before it syncs, Packback before it's graded). Hold again to undo. */
+const HOLD_MS = 650;
+let HOLD = null, HELD = false;
+document.addEventListener("pointerdown", e => {
+  const card = e.target.closest?.(".due-link[data-dk]");
+  HELD = false;                                    // a new press never inherits an old hold
+  if (!card || e.button > 0) return;
+  card.style.setProperty("--hold-ms", HOLD_MS + "ms");
+  card.classList.add("holding");
+  HOLD = { card, x: e.clientX, y: e.clientY, t: setTimeout(() => finishHold(card), HOLD_MS) };
+});
+function cancelHold() { if (!HOLD) return; clearTimeout(HOLD.t); HOLD.card.classList.remove("holding"); HOLD = null; }
+document.addEventListener("pointerup", cancelHold);
+document.addEventListener("pointercancel", cancelHold);
+document.addEventListener("pointermove", e => { if (HOLD && Math.hypot(e.clientX - HOLD.x, e.clientY - HOLD.y) > 12) cancelHold(); });
+document.addEventListener("contextmenu", e => { if (e.target.closest?.(".due-link[data-dk]")) e.preventDefault(); });
+document.addEventListener("click", e => {          // the click that ends a hold must not open Blackboard
+  if (HELD && e.target.closest?.(".due-link")) { e.preventDefault(); e.stopPropagation(); }
+  HELD = false;
+}, true);
+async function finishHold(card) {
+  HELD = true; HOLD = null; setTimeout(() => { HELD = false; }, 1500);
+  const undo = card.dataset.marked === "1", key = card.dataset.dk;
+  try {
+    await api("/api/done", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, done: !undo }) });
+    render(await api("/api/data"));
+    toast(undo ? "Back on your list" : "Marked done. Hold it again to undo.");
+  } catch (err) { card.classList.remove("holding"); toast(err.message); }
+}
+(() => {
+  try { const th = localStorage.getItem("gb-theme"); if (th) document.documentElement.dataset.theme = th; } catch {}
+  $("#theme").addEventListener("click", () => {
+    const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("gb-theme", document.documentElement.dataset.theme); } catch {}
+    if (VIEW) renderPage((location.hash.split("/")[1]) || "overview");  // charts pick up new colours
+  });
+})();
+
+function showProblem(title, html) {
+  document.querySelectorAll("[data-view]").forEach(s => s.hidden = s.dataset.view !== "overview");
+  $("#chip-text").textContent = title;
+  $("#ov-recent").closest(".ov-grid").innerHTML = `<div class="card" style="grid-column:1/-1;background:var(--warn-tint)"><div class="card-title">${esc(title)}</div><div class="hint" style="font-size:16px">${html}</div></div>`;
+}
+const START = `<code>cd "&lt;your semester folder&gt;" &amp;&amp; uv run ~/.agents/skills/uark-grades/scripts/dashboard_server.py --open</code>`;
+
+/* "Gradebook was updated": a newer version was committed (tests passed) since this
+   server started. Restart swaps the server for the new code and reloads the page. */
+let RESTARTING = false, UPDATING = false, BANNER = "";
+function showUpdate(h) {
+  const el = $("#update-banner");
+  if (RESTARTING || UPDATING || !h) return;
+  const installed = h.latest && h.latest !== "unknown" && h.latest !== h.version;
+  const avail = !installed && h.update?.available && h.update.latest;
+  const mode = installed ? `restart:${h.latest}` : avail ? `avail:${h.update.latest}` : "";
+  if (mode === BANNER) return;
+  BANNER = mode; el.hidden = !mode;
+  const notes = h.update?.notes ? `<div class="d" style="margin-top:2px">${esc(h.update.notes)}</div>` : "";
+  if (installed) el.innerHTML = `<div class="wrap"><div class="alert good"><svg><use href="#i-good"/></svg>
+    <div class="t">Gradebook was updated<div class="d" style="margin-top:2px">Version ${esc(h.latest)} is ready. Restart to use it; your data stays.</div>${notes}</div>
+    <button class="act primary" id="restart-btn">Restart</button></div></div>`;
+  else if (avail) el.innerHTML = `<div class="wrap"><div class="alert"><svg><use href="#i-good"/></svg>
+    <div class="t">Gradebook ${esc(h.update.latest)} is available${notes}</div>
+    <button class="act primary" id="update-now-btn">Update now</button></div></div>`;
+  else el.innerHTML = "";
+}
+document.addEventListener("click", async e => {
+  if (!e.target.closest?.("#update-now-btn")) return;
+  UPDATING = true;
+  e.target.closest("#update-now-btn").remove();
+  $("#update-banner .t").textContent = "Downloading and checking the update…";
+  let r = null;
+  try { r = await api("/api/update", { method: "POST", body: JSON.stringify({ action: "install" }) }); } catch (err) { toast(err.message, 7000); }
+  UPDATING = false; BANNER = "";
+  if (r?.error) toast(r.error, 8000);
+  try { showUpdate(await fetch("/api/hello", { cache: "no-store" }).then(x => x.json())); } catch {}
+});
+document.addEventListener("click", async e => {
+  if (!e.target.closest?.("#restart-btn")) return;
+  RESTARTING = true;
+  $("#update-banner .t").innerHTML = "Restarting Gradebook…";
+  e.target.closest("#restart-btn").remove();
+  try { await api("/api/restart", { method: "POST" }); } catch {}
+  for (let k = 0; k < 60; k++) {                     // up to ~30 s for the new server to answer
+    await new Promise(r => setTimeout(r, 500));
+    try { const h = await fetch("/api/hello", { cache: "no-store" }).then(r => r.json());
+      if (h.version === h.latest) { location.reload(); return; } } catch {}
+  }
+  $("#update-banner .t").textContent = "Restart is taking longer than expected. Close the tab and click Gradebook in the Dock.";
+});
+
+/* Presence: tell the server this tab is open, so the Dock app's server can stop itself
+   a few seconds after the last dashboard tab closes. Harmless when run by hand. */
+(() => {
+  if (location.protocol === "file:") return;
+  const id = Math.random().toString(36).slice(2, 14);
+  const hello = () => fetch(`/api/hello?tab=${id}`, { cache: "no-store", keepalive: true })
+    .then(r => r.json()).then(showUpdate).catch(() => {});
+  let timer = setInterval(hello, 5000); hello();
+  addEventListener("pagehide", () => { clearInterval(timer); navigator.sendBeacon("/api/bye", id); });
+  addEventListener("pageshow", e => { if (e.persisted) { hello(); timer = setInterval(hello, 5000); } });
+})();
+
+route();
+if (location.protocol === "file:") {
+  showProblem("Open this through the dashboard server", `This page was opened as a file, so it can't reach your data. Start the server and use <b>http://127.0.0.1:8787</b>:<br><br>${START}`);
+} else {
+  const slow = setTimeout(() => { $("#chip-text").textContent = "First load: fetching everything from Blackboard (about 30 s)…"; }, 2500);
+  api("/api/data").then(v => { clearTimeout(slow); render(v); if (v.auth?.signed_out) setSignedOut(true); else maybeAutoRefresh(); }).catch(e => {
+    clearTimeout(slow);
+    if (e.body?.signed_out) { SIGNED_OUT = true; addEventListener("focus", () => location.reload(), { once: true }); }
+    const msg = e.body?.signed_out ? `You're signed out of Blackboard. <button class="act primary" id="login-btn">Log in</button><br>Log in, then come back here and it loads by itself.`
+      : e.message === "Failed to fetch" ? `The dashboard server isn't running. Start it:<br><br>${START}` : esc(e.message);
+    showProblem("Couldn't load", msg);
+  });
+}
+</script>
+</body>
+</html>

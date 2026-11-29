@@ -1,0 +1,11 @@
+#!/bin/bash
+# Refuse a commit if the regression tests fail: the Dock app runs this folder directly,
+# so whatever is committed is what you use every day.
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if ! uv run --with pytest --with freezegun --with pycryptodome pytest -q tests >/tmp/uark-grades-precommit.log 2>&1; then
+  tail -20 /tmp/uark-grades-precommit.log
+  echo "pre-commit: tests failed, nothing committed. Fix them first." >&2
+  exit 1
+fi
+tail -1 /tmp/uark-grades-precommit.log
