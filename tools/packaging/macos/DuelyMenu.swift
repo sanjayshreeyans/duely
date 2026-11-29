@@ -66,7 +66,7 @@ func glyph(count: Int, warning: Bool) -> NSImage {
 }
 
 
-// MARK: - The panel (opens from the menu bar icon, like OneDrive's)
+// MARK: - The panel (opens from the menu bar icon)
 
 struct DueRow: Identifiable { let id = UUID(); let title, detail: String; let url: String?; let symbol: String; let tint: Color }
 
@@ -205,7 +205,7 @@ struct PanelView: View {
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Made by").font(.system(size: 10)).foregroundColor(.secondary)
-                    // first and middle name: "Sanjay Shreeyans" fits beside the two pills
+                    // the first two names fit beside the two pills
                     Text((m.links["maker_full"] ?? m.links["maker"] ?? "a student").split(separator: " ").prefix(2).joined(separator: " "))
                         .font(.system(size: 12, weight: .semibold)).lineLimit(1)
                 }
@@ -259,7 +259,7 @@ struct PanelView: View {
             .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 4)
     }
 
-    // The one-line answer at the top, like OneDrive's "Backed up and synced".
+    // The one-line answer at the top ("All caught up", "1 thing due within 24 hours").
     @ViewBuilder private var status: some View {
         if m.signedOut {
             statusRow("exclamationmark.circle.fill", .red, "Signed out", "Click to sign in to Blackboard") { m.open(nil) }
