@@ -549,6 +549,14 @@ footer code { font-size: 13px; }
 .ob-total { font-size: 13.5px; font-weight: 700; color: var(--muted); }
 .ob-total.good { color: var(--good); } .ob-total.bad { color: var(--bad); }
 .ob-hint { font-size: 13.5px; color: var(--muted); margin: -12px 0 20px; }
+.ob-close { border-radius: 20px; padding: 18px; margin: 0 0 22px; background: var(--warn-tint); border: 1px solid color-mix(in srgb, var(--warn) 25%, transparent); }
+.ob-close-head { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: center; }
+.ob-close-head b { display: block; font-size: 17px; letter-spacing: -.01em; }
+.ob-close-head span { color: var(--ink-2); font-size: 14px; }
+.ob-close-icon { width: 44px; height: 44px; border-radius: 14px; background: var(--warn); color: #fff; display: grid; place-items: center; font-size: 22px; font-weight: 800; }
+.ob-close-steps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.ob-close-steps li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: center; font-size: 14.5px; font-weight: 600; }
+.ob-close-steps i { font-style: normal; width: 26px; height: 26px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--warn); }
 @media (max-width: 520px) { .ob-weights { margin-left: 0; } .ob-actions .btn { flex: 1; } }
 </style>
 </head>
@@ -764,10 +772,16 @@ function route() {
 window.addEventListener("hashchange", route);
 
 /* ---------------- render ---------------- */
+let FOLLOW_T = null;
 function render(v) {
   VIEW = v;
   const f = D(v.fetched);
-  $("#chip-text").textContent = `Updated ${wd(f, "long")} ${hm(f)} · ${SIGNED_OUT ? "signed out, not live" : "live from Blackboard"}`;
+  // Right after a sign-in the server answers with the quick class list (or the data it
+  // had) and keeps fetching the rest; check back until that is in, then show it.
+  clearTimeout(FOLLOW_T);
+  if (v.partial || v.refreshing) FOLLOW_T = setTimeout(async () => { try { render(await api("/api/data")); } catch {} }, 2500);
+  $("#chip-text").textContent = v.partial || v.refreshing ? "Getting the rest from Blackboard…"
+    : `Updated ${wd(f, "long")} ${hm(f)} · ${SIGNED_OUT ? "signed out, not live" : "live from Blackboard"}`;
   $("#foot").textContent = `${v.student}${v.term ? " · " + v.term : ""} · fetched ${md(f)}, ${hm(f)} · weights: ${v.weights_path || "none"}`;
   if (v.term) $("#headline").textContent = `${v.term}, at a glance.`;
   ACKED = new Set(v.acks || []);
@@ -1550,6 +1564,7 @@ async function doRefresh(auto = false) {
    a minute (each try is one cheap "who am I" call to Blackboard). */
 const LOGIN_URL = "https://learn.uark.edu/";
 let SIGNED_OUT = false, RECONNECTING = false, SIGNING_IN = false;
+let LOAD_ERR = null;   // the first load's error body (signed out before any data exists)
 function setSignedOut(on, checking = false) {
   SIGNED_OUT = on;
   if (VIEW) { const f = D(VIEW.fetched); $("#chip-text").textContent = `Updated ${wd(f, "long")} ${hm(f)} · ${on ? "signed out, not live" : "live from Blackboard"}`; }
@@ -1557,8 +1572,10 @@ function setSignedOut(on, checking = false) {
   if (!on) { el.innerHTML = ""; return; }
   el.innerHTML = `<div class="wrap"><div class="alert warn"><svg><use href="#i-warn"/></svg>
     <div class="t">${checking === "window" ? "Sign in in the Duely window" : checking ? "Checking your Blackboard sign-in…" : "You're signed out of Blackboard"}
-      <div class="d" style="margin-top:2px">${checking === "window" ? "When Microsoft asks \u201cStay signed in?\u201d, choose Yes. The window closes by itself and your grades load here." : checking ? "This can take up to a minute after you log in." : `Showing data from ${esc(md(D(VIEW?.fetched || Date.now())))}, ${esc(hm(D(VIEW?.fetched || Date.now())))}. Log in, then come back here and it updates by itself. You usually won't have to type anything \u2014 your university sign-in is remembered for about 3 months.`}</div></div>
-    ${checking ? "" : `<button class="act primary" id="login-btn">Log in</button>`}</div></div>`;
+      <div class="d" style="margin-top:2px">${!checking && VIEW?.auth?.browser_open ? "<b>Chrome will close for a moment</b> so your passkey works, then comes back with your tabs." : checking === "window" ? "When Microsoft asks \u201cStay signed in?\u201d, choose Yes. The window closes by itself and your grades load here." : checking ? "This can take up to a minute after you log in." : `Showing data from ${esc(md(D(VIEW?.fetched || Date.now())))}, ${esc(hm(D(VIEW?.fetched || Date.now())))}. Log in, then come back here and it updates by itself. You usually won't have to type anything \u2014 your university sign-in is remembered for about 3 months.`}</div></div>
+    ${checking ? "" : VIEW?.auth?.browser_open
+      ? `<button class="act primary" id="login-btn" data-close="1">Close Chrome &amp; sign in</button>`
+      : `<button class="act primary" id="login-btn">Log in</button>`}</div></div>`;
 }
 async function reconnect() {
   if (!SIGNED_OUT || RECONNECTING || SIGNING_IN) return;
@@ -1573,13 +1590,13 @@ async function reconnect() {
 }
 document.addEventListener("click", e => {
   if (!e.target.closest?.("#login-btn")) return;
-  if (VIEW?.auth?.mode === "profile") profileSignIn();   // Duely's own sign-in window
+  if ((VIEW?.auth?.mode || LOAD_ERR?.mode) === "profile") profileSignIn(!!e.target.closest("#login-btn").dataset.close);   // Duely's own sign-in window
   else window.open(LOGIN_URL, "_blank", "noopener");   // a normal Chrome tab: that's where sign-in counts
 });
-async function profileSignIn() {
+async function profileSignIn(closeBrowser = false) {
   if (SIGNING_IN) return;
   SIGNING_IN = true; setSignedOut(true, "window");
-  try { const v = await api("/api/signin", { method: "POST" }); render(v); setSignedOut(false); toast("Signed in. Up to date with Blackboard."); }
+  try { const v = await api("/api/signin", { method: "POST", body: JSON.stringify({ close_browser: closeBrowser }) }); render(v); setSignedOut(false); toast("Signed in. Up to date with Blackboard."); }
   catch (e) { setSignedOut(true); toast(e.body?.error || e.message, 7000); }
   finally { SIGNING_IN = false; }
 }
@@ -1704,6 +1721,14 @@ document.addEventListener("click", async e => {
    Shows by itself on a true first run (never finished, no classes set up), and any time
    from "Welcome tour" in the footer or #/welcome. */
 const OB = { step: 0, status: null, picks: {}, busy: false };
+const OB_CLOSE_CARD = `<div class="ob-close">
+  <div class="ob-close-head"><div class="ob-close-icon" aria-hidden="true">⏻</div>
+    <div><b>Chrome will close for a moment</b><span>Your passkey only works when Duely's sign-in window is the only Chrome open.</span></div></div>
+  <ol class="ob-close-steps">
+    <li><i>1</i>Chrome closes. Your tabs are saved.</li>
+    <li><i>2</i>Sign in with your fingerprint or phone.</li>
+    <li><i>3</i>Chrome comes back with your tabs, and Duely with them.</li>
+  </ol></div>`;
 const OB_STEPS = ["welcome", "connect", "classes", "done"];
 const OB_ICON = `<svg class="ob-icon" viewBox="100 100 824 824" aria-hidden="true"><defs><clipPath id="ob-mark"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath></defs><rect x="100" y="100" width="824" height="824" rx="186" fill="#1846b8"/><g clip-path="url(#ob-mark)"><circle cx="384" cy="352" r="92" fill="#fff"/><path d="M100 700 L420 560 L640 470 L742 420 L760 520 L790 610 L924 640 V924 H100 Z" fill="#1baf7a"/><path d="M100 780 L330 700 L520 630 L560 690 L600 760 L924 790 V924 H100 Z" fill="#0b1630"/></g></svg>`;
 
@@ -1711,6 +1736,21 @@ async function obOpen(step = 0) {
   OB.step = step; $("#onboard").hidden = false; document.body.style.overflow = "hidden";
   try { OB.status = await api("/api/setup"); } catch { OB.status = null; }
   obRender();
+  if (OB.status?.signin_stage) obWatch();
+}
+let OB_POLL = null;
+function obWatch() {
+  clearInterval(OB_POLL);
+  OB_POLL = setInterval(async () => {
+    if ($("#onboard").hidden) { clearInterval(OB_POLL); return; }
+    try { OB.status = await api("/api/setup"); } catch { return; }
+    const s = OB.status;
+    if (!s.signin_stage) {
+      clearInterval(OB_POLL);
+      if (s.have_data && !s.signed_out && OB.step <= 1) { OB.busy = false; obGo(2); return; }
+    }
+    if (OB.step === 1) obRender();
+  }, 1200);
 }
 function obClose() { $("#onboard").hidden = true; document.body.style.overflow = ""; if (location.hash === "#/welcome") location.hash = "#/overview"; }
 async function obFinish(reload = true) {
@@ -1734,17 +1774,22 @@ function obRender() {
       </div>
       <div class="ob-actions"><button class="btn primary" data-ob="next">Get started</button></div>`,
     connect: () => `<h2 id="ob-title">Connect Blackboard</h2>
-      <p class="ob-lead">${s.auth_mode === "profile" ? "A small Chrome window opens on your university's sign-in page. Sign in like you always do; it closes by itself." : "Duely uses your Blackboard sign-in from Chrome. Sign in at learn.uark.edu in Chrome, then come back."}</p>
-      ${connected ? `<div class="ob-status ok">✓ Connected to Blackboard</div>`
-        : OB.busy ? `<div class="ob-status wait"><span class="ob-spin"></span>Waiting for you to sign in in the other window…</div>`
+      <p class="ob-lead">${s.auth_mode === "profile" && s.browser_open ? "One quick step, about once every 3 months." : s.auth_mode === "profile" ? "A small Chrome window opens on your university's sign-in page. Sign in like you always do; it closes by itself." : "Duely uses your Blackboard sign-in from Chrome. Sign in at learn.uark.edu in Chrome, then come back."}</p>
+      ${!connected && !OB.busy && !s.signin_stage && s.browser_open ? OB_CLOSE_CARD : ""}
+      ${s.signin_stage ? `<div class="ob-status ${s.signin_stage === "waiting" ? "wait" : "ok"}"><span class="ob-spin"></span>${{
+          waiting: "Sign in in the window that opened. Use your fingerprint or phone.",
+          saving: "✓ You're signed in. Saving your sign-in…",
+          fetching: "✓ Signed in. Getting your classes…",
+        }[s.signin_stage] || "Finishing up…"}</div>` : ""}
+      ${s.signin_stage ? "" : connected ? `<div class="ob-status ok">✓ Connected to Blackboard</div>`
+        : OB.busy ? `<div class="ob-status wait"><span class="ob-spin"></span>${s.browser_open ? "Closing Chrome and opening the sign-in window…" : "Waiting for you to sign in in the other window…"}</div>`
         : OB.err ? `<div class="ob-status err">${esc(OB.err)}</div>` : ""}
       <ul class="ob-tips">
         <li><span>When Microsoft asks <b>“Stay signed in?”</b>, choose <b>Yes</b>. Duely then reconnects by itself for about 3 months.</span></li>
-        <li><span>Easiest: choose <b>“Other ways to sign in”</b>, then your password and your usual MFA step (an Authenticator approval or a code).</span></li>
-        <li><span>Phone passkey (QR code)? It only connects when your normal Chrome is closed, so password + MFA is simpler.</span></li>
+        <li><span>Use your <b>fingerprint</b> or your <b>phone's camera</b> (QR code), or your password and MFA, whatever you normally use.</span></li>
       </ul>
-      <div class="ob-actions">${connected ? `<button class="btn primary" data-ob="next">Continue</button>`
-        : `<button class="btn primary" data-ob="signin" ${OB.busy ? "disabled" : ""}>${s.auth_mode === "profile" ? "Open sign-in window" : "Check again"}</button>`}
+      <div class="ob-actions">${s.signin_stage ? "" : connected ? `<button class="btn primary" data-ob="next">Continue</button>`
+        : `<button class="btn primary" data-ob="signin" ${OB.busy ? "disabled" : ""}>${s.auth_mode !== "profile" ? "Check again" : s.browser_open ? "Close Chrome &amp; sign in" : "Open sign-in window"}</button>`}
         <button class="ob-back" data-ob="back">Back</button></div>`,
     classes: () => {
       const list = s.courses || [];
@@ -1791,9 +1836,9 @@ function obTotal(card) {
 }
 
 async function obSignIn() {
-  OB.busy = true; OB.err = ""; obRender();
+  OB.busy = true; OB.err = ""; obRender(); obWatch();
   try {
-    if (OB.status?.auth_mode === "profile") await api("/api/signin", { method: "POST" });
+    if (OB.status?.auth_mode === "profile") await api("/api/signin", { method: "POST", body: JSON.stringify({ close_browser: !!OB.status.browser_open }) });
     else await api("/api/refresh", { method: "POST" });
     OB.status = await api("/api/setup");
     if (OB.status.signed_out) OB.err = "Not connected yet. Sign in, then try again.";
@@ -1845,11 +1890,18 @@ if (location.protocol === "file:") {
 } else {
   const slow = setTimeout(() => { $("#chip-text").textContent = "First load: fetching everything from Blackboard (about 30 s)…"; }, 2500);
   if (location.hash === "#/welcome") obOpen(0);
-  else api("/api/setup").then(st => { if (!st.onboarded && !st.configured) obOpen(0); }).catch(() => {});
+  else api("/api/setup").then(st => {
+    if (st.signin_stage) obOpen(1);
+    else if (!st.onboarded && !st.configured) obOpen(st.have_data && !st.signed_out ? 2 : 0);
+  }).catch(() => {});
   api("/api/data").then(v => { clearTimeout(slow); render(v); if (v.auth?.signed_out) setSignedOut(true); else maybeAutoRefresh(); }).catch(e => {
     clearTimeout(slow);
-    if (e.body?.signed_out) { SIGNED_OUT = true; addEventListener("focus", () => location.reload(), { once: true }); }
-    const msg = e.body?.signed_out ? `You're signed out of Blackboard. <button class="act primary" id="login-btn">Log in</button><br>Log in, then come back here and it loads by itself.`
+    LOAD_ERR = e.body || null;
+    if (e.body?.signed_out && e.body.mode !== "profile") { SIGNED_OUT = true; addEventListener("focus", () => location.reload(), { once: true }); }
+    else if (e.body?.signed_out) SIGNED_OUT = true;
+    const msg = e.body?.signed_out ? (e.body.browser_open
+        ? `You're signed out of Blackboard. Chrome needs to close for a moment so your passkey works; your tabs come back. <button class="act primary" id="login-btn" data-close="1">Close Chrome &amp; sign in</button>`
+        : `You're signed out of Blackboard. <button class="act primary" id="login-btn">Log in</button><br>Log in, then come back here and it loads by itself.`)
       : e.message === "Failed to fetch" ? `The dashboard server isn't running. Start it:<br><br>${START}` : esc(e.message);
     showProblem("Couldn't load", msg);
   });

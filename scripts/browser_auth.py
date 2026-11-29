@@ -46,6 +46,16 @@ HOST = "learn.uark.edu"
 START_URL = f"https://{HOST}/"
 # The university sign-in itself (the "Login to Blackboard" button's own link). Opening it
 # directly skips the front page, which needs a click and was the slow part.
+# Set by the dashboard server: a page shown in the sign-in window once the student is in.
+DONE_URL: str | None = None
+# Where a sign-in is, for the page's live status: None, "waiting" (window open), "saving"
+# (signed in; the background step is collecting the session). The server adds the rest.
+STAGE: str | None = None
+
+
+def _stage(s: str | None) -> None:
+    global STAGE
+    STAGE = s
 SSO_URL = (f"https://{HOST}/auth-saml/saml/login?apId=_156_1"
            "&redirectUrl=https%3A%2F%2Flearn.uark.edu%2Fultra")
 # Chrome's History times are microseconds since 1601-01-01.
@@ -415,6 +425,40 @@ _CACHED: str | None = None
 _last_attempt = 0.0
 
 
+def _session_file_born(name: str) -> float | None:
+    """Unix time a session file was created, from its name (Session_<microseconds since 1601>)."""
+    try:
+        return int(name.split("_", 1)[1]) / 1_000_000 - _CHROME_EPOCH_S
+    except (IndexError, ValueError):
+        return None
+
+
+def _session_shows_blackboard(profile: Path, since: float) -> bool:
+    """Chrome saves the open tabs (Default/Sessions) about 2.5 s after a page change, much
+    sooner than History (~11 s; measured). True if a session file this browser launch
+    created mentions Blackboard's signed-in pages.
+
+    Only Session_ and Apps_ files (Chrome uses either for the window's tabs) created after
+    `since`: a new launch starts a new file, so nothing in it is from an earlier visit.
+    Tabs_ is the recently-closed list and can name an old Blackboard tab, so it is skipped.
+    Only looks for that address; reads nothing else."""
+    folder = profile / "Default" / "Sessions"
+    try:
+        files = [f for f in folder.iterdir() if f.name.startswith(("Session_", "Apps_"))]
+    except OSError:
+        return False
+    for f in files:
+        born = _session_file_born(f.name)
+        if born is None or born < since - 2:          # 2 s: file-name clock vs ours
+            continue
+        try:
+            if f"{HOST}/ultra".encode() in f.read_bytes():
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def reached_blackboard(profile: Path, since: float) -> bool:
     """Has this profile's window arrived on Blackboard (signed in) since `since` (unix time)?
 
@@ -422,6 +466,8 @@ def reached_blackboard(profile: Path, since: float) -> bool:
     open; committed visits are in the main file). No cookie is read here.
     """
     import sqlite3
+    if _session_shows_blackboard(profile, since):
+        return True
     hist = profile / "Default" / "History"
     if not hist.is_file():
         return False
@@ -536,7 +582,19 @@ def _start_plain_browser(exe: str, profile: Path) -> _Window | None:
         return None
 
 
-def human_sign_in(exe: str, profile: Path, timeout: float, poll_s: float = 1.0,
+def _show_done_page(exe: str, profile: Path) -> None:
+    """Open Duely's "You're signed in" page in the sign-in window (the running browser on
+    this profile takes the address over; nothing new keeps running)."""
+    if not DONE_URL:
+        return
+    try:
+        subprocess.Popen([exe, f"--user-data-dir={profile}", DONE_URL], stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
+def human_sign_in(exe: str, profile: Path, timeout: float, poll_s: float = 0.25,
                   clock=time.monotonic, sleep=time.sleep, now=time.time) -> bool:
     """The student signs in in a plain browser window. True once they reach Blackboard.
 
@@ -546,6 +604,7 @@ def human_sign_in(exe: str, profile: Path, timeout: float, poll_s: float = 1.0,
     """
     (profile / "DevToolsActivePort").unlink(missing_ok=True)
     started = now()
+    _stage("waiting")
     win = _start_plain_browser(exe, profile)
     if win is None:
         return False
@@ -554,7 +613,8 @@ def human_sign_in(exe: str, profile: Path, timeout: float, poll_s: float = 1.0,
         if win.poll() is not None:               # the student closed the window
             return reached_blackboard(profile, started)
         if reached_blackboard(profile, started):
-            sleep(1.5)                           # let Chrome finish writing the sign-in
+            _show_done_page(exe, profile)
+            sleep(1.0)                           # a moment to see it; quitting saves the profile
             win.close()
             return True
         sleep(poll_s)
@@ -588,7 +648,7 @@ def background_session(exe: str, profile: Path, timeout: float) -> str | None:
     return header
 
 
-def sign_in(visible: bool = True, timeout: float | None = None) -> str | None:
+def sign_in(visible: bool = True, timeout: float | None = None, after_human=None) -> str | None:
     """Get a Blackboard session in this app's own browser profile.
 
     visible=True (the Log in button): the student signs in in a plain window first, then
@@ -609,7 +669,12 @@ def sign_in(visible: bool = True, timeout: float | None = None) -> str | None:
         if sys.platform != "win32":
             os.chmod(profile, 0o700)
         if visible and not human_sign_in(exe, profile, timeout or VISIBLE_WAIT_S):
+            _stage(None)
             return None
+        if visible:
+            _stage("saving")
+            if after_human:
+                after_human()                    # e.g. bring the student's Chrome back now
         header = background_session(exe, profile, BACKGROUND_WAIT_S if visible or timeout is None else timeout)
         if header:
             _CACHED = header
@@ -618,12 +683,134 @@ def sign_in(visible: bool = True, timeout: float | None = None) -> str | None:
         return header
 
 
+# ---------------------------------------------------------------- one click: close Chrome, sign in, reopen (macOS)
+#
+# Measured 2026-11-28: with the student's own Chrome running, macOS treats Duely's sign-in
+# Chrome as a background copy of the same app (bluetoothd FG:0), so phone-QR passkeys hang
+# and Touch ID isn't offered. With their Chrome closed it works at once. So, about four
+# times a year, Duely asks Chrome to quit normally (SIGTERM = the same clean shutdown as
+# Cmd+Q, which saves the session), signs in, then reopens Chrome with its last session.
+
+def user_browser_pids(exe: str) -> list[int]:
+    """Main processes of the student's own browser (default profile folder), not Duely's."""
+    try:
+        out = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    pids = []
+    for line in out.splitlines():
+        pid, _, cmd = line.strip().partition(" ")
+        if pid.isdigit() and cmd.startswith(exe) and "--type=" not in cmd and "--user-data-dir=" not in cmd:
+            pids.append(int(pid))
+    return pids
+
+
+def user_browser_open() -> bool:
+    """Is the student's own browser running in a way that blocks passkeys (macOS only)?"""
+    if sys.platform != "darwin":
+        return False
+    found = find_browser()
+    return bool(found and user_browser_pids(found[1]))
+
+
+def _close_user_browser(exe: str, timeout: float = 20.0) -> bool:
+    pids = user_browser_pids(exe)
+    for pid in pids:
+        try:
+            os.kill(pid, 15)                      # a normal quit; never SIGKILL their browser
+        except OSError:
+            pass
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if not user_browser_pids(exe):
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def _wait_for_duely_browsers_gone(timeout: float = 15.0) -> None:
+    """Before reopening the student's browser: none of Duely's own may be running, or macOS
+    would hand the reopen to Duely's copy instead."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and profile_browser_pid(profile_dir()):
+        time.sleep(0.25)
+
+
+_MAC_DATA_DIRS = {"Google Chrome": "Google/Chrome", "Microsoft Edge": "Microsoft Edge",
+                  "Brave": "BraveSoftware/Brave-Browser", "Chromium": "Chromium"}
+
+
+def open_profiles(name: str) -> list[str]:
+    """The profile folders open in the student's browser right now (from its Local State),
+    without any profile named for Duely. Empty if it can't be told."""
+    sub = _MAC_DATA_DIRS.get(name)
+    if not sub:
+        return []
+    try:
+        state = json.loads((Path.home() / "Library" / "Application Support" / sub / "Local State").read_text())
+    except (OSError, ValueError):
+        return []
+    prof = state.get("profile", {})
+    names = prof.get("last_active_profiles") or ([prof["last_used"]] if prof.get("last_used") else [])
+    cache = prof.get("info_cache", {})
+    return [p for p in names if isinstance(p, str) and p != "Duely" and p in cache][:6]
+
+
+def _reopen_user_browser(exe: str, profiles: list[str] | None = None, new_instance: bool = False) -> None:
+    """Start the student's browser again with their last session, in the profile(s) they had
+    open (the first through LaunchServices, the rest handed to it). `new_instance`: Duely's
+    background copy may still be running, so ask LaunchServices for a separate instance
+    (`open -n`) rather than handing the request to Duely's copy."""
+    bundle = _mac_bundle(exe)
+    if not bundle:
+        return
+    profiles = profiles or []
+    first = [f"--profile-directory={profiles[0]}"] if profiles else []
+    try:
+        subprocess.run(["open", *(["-n"] if new_instance else []), "-a", bundle, "--args", *first,
+                        "--restore-last-session"], capture_output=True, timeout=30)
+        for p in profiles[1:]:
+            time.sleep(1.5)
+            subprocess.Popen([exe, f"--profile-directory={p}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+class BrowserStayedOpen(RuntimeError):
+    """The student's browser didn't quit when asked; nothing was forced."""
+
+
+def sign_in_with_browser_closed(timeout: float | None = None) -> str | None:
+    """macOS: close the student's browser for the moment of sign-in, then reopen it with its
+    tabs. Elsewhere, or when it isn't running, this is just sign_in_once()."""
+    found = find_browser()
+    if sys.platform != "darwin" or not found or not user_browser_pids(found[1]):
+        return sign_in_once(visible=True, timeout=timeout)
+    name, exe = found
+    profiles = open_profiles(name)                 # read before closing: Chrome rewrites it on quit
+    if not _close_user_browser(exe):
+        raise BrowserStayedOpen("Chrome didn't close. Quit it yourself (Cmd+Q), then click Log in again.")
+    reopened = []
+
+    def bring_back() -> None:
+        # The student is in: give them their Chrome back now, while the ~3 s background
+        # step finishes in Duely's own copy (a separate instance, so neither steals the other).
+        _reopen_user_browser(exe, profiles, new_instance=True)
+        reopened.append(True)
+    try:
+        return sign_in_once(visible=True, timeout=timeout, after_human=bring_back)
+    finally:
+        if not reopened:
+            _wait_for_duely_browsers_gone()
+            _reopen_user_browser(exe, profiles)
+
+
 def signing_in() -> bool:
     """True while a sign-in window (or background attempt) is open."""
     return _LOCK.locked()
 
 
-def sign_in_once(visible: bool = True, timeout: float | None = None) -> str | None:
+def sign_in_once(visible: bool = True, timeout: float | None = None, after_human=None) -> str | None:
     """Like sign_in, but if an attempt is already running, wait for it and use its result
     instead of starting a second browser on the same profile (which Chrome would hand to
     the first window and exit, looking like the window "died")."""
@@ -633,7 +820,7 @@ def sign_in_once(visible: bool = True, timeout: float | None = None) -> str | No
         if _CACHED and bbrouter_expires(_bbrouter(_CACHED)) > time.time() + MARGIN_S:
             return _CACHED
         return None
-    return sign_in(visible=visible, timeout=timeout)
+    return sign_in(visible=visible, timeout=timeout, after_human=after_human)
 
 
 def confirmed(header: str) -> bool:

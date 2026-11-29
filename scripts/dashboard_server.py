@@ -65,7 +65,10 @@ def setup_status(state) -> dict:
     rules = state.rules()
     out = {"onboarded": onboarded_file().exists(), "configured": len(rules.get("courses", {})),
            "auth_mode": ug.auth_mode(), "signed_out": bool(state.auth.get("signed_out")),
-           "have_data": state.raw is not None, "courses": []}
+           "have_data": state.raw is not None, "courses": [], "browser_open": browser_in_the_way(),
+           "signin_stage": signin_stage()}
+    if out["signin_stage"]:
+        return out
     try:
         state.ensure_data()
         out["have_data"] = state.raw is not None
@@ -303,12 +306,73 @@ class Presence:
 PRESENCE = Presence()
 
 
+BG_FETCH = {"on": False}     # True while the full fetch after a sign-in runs in the background
+FETCH_STAGE = {"on": False}  # True while the first fetch after a sign-in runs
+VISIBLE_GRACE_S = 330      # a sign-in may take up to 5 minutes (browser_auth.VISIBLE_WAIT_S)
+
+
 def signing_in() -> bool:
     """A Duely sign-in window is open (profile mode). The dashboard tab can close along
     with it (macOS may put the tab in that Chrome when it's the only one running), so
     the server must not stop meanwhile."""
     ba = sys.modules.get("browser_auth")
     return bool(ba and ba.signing_in())
+
+
+# Shown in the sign-in window the moment the student is in (browser_auth.DONE_URL).
+SIGNED_IN_PAGE = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Signed in · Duely</title>
+<style>
+  :root { color-scheme: light dark; --bg:#ecebe5; --card:#fff; --ink:#15151a; --ink2:#4a4a52; --good:#0c7a2c; --tint:#dcf2e1; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e0e10; --card:#1b1b1f; --ink:#f2f1ee; --ink2:#c4c3be; --good:#3fc26a; --tint:#15301f; } }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink);
+         font:500 16px/1.5 "Plus Jakarta Sans","Avenir Next","Segoe UI",system-ui,sans-serif; padding:24px; box-sizing:border-box; }
+  .c { background:var(--card); border-radius:24px; padding:34px 30px; max-width:380px; text-align:center;
+       box-shadow:0 1px 2px rgba(0,0,0,.05),0 12px 30px -14px rgba(0,0,0,.25); }
+  .ok { width:72px; height:72px; border-radius:50%; background:var(--good); color:#fff; display:grid; place-items:center;
+        margin:0 auto 18px; font-size:38px; font-weight:800; box-shadow:0 0 0 10px var(--tint);
+        animation:pop .5s cubic-bezier(.2,.9,.3,1.3) both; }
+  h1 { font-size:26px; letter-spacing:-.03em; margin:0 0 8px; }
+  p { color:var(--ink2); margin:0; }
+  .dots::after { content:""; animation:d 1.2s steps(4) infinite; }
+  @keyframes d { 0%{content:""} 25%{content:"."} 50%{content:".."} 75%{content:"..."} }
+  @keyframes pop { from { transform:scale(.4); opacity:0 } to { transform:none; opacity:1 } }
+  @media (prefers-reduced-motion: reduce) { .ok, .dots::after { animation:none } }
+</style>
+<div class="c"><div class="ok">✓</div><h1>You're signed in</h1>
+<p>Bringing Chrome back with your tabs<span class="dots"></span><br>Duely opens there by itself.</p></div>"""
+
+
+def full_fetch_after_sign_in(state) -> None:
+    """Background: the full fetch that follows a sign-in. The page sees `refreshing`
+    while it runs and loads the new data when it ends."""
+    try:
+        state.refresh()
+    except (Exception, SystemExit) as err:  # noqa: BLE001
+        sys.stderr.write(f"  fetch after sign-in failed: {str(err)[:200]}\n")
+    finally:
+        BG_FETCH["on"] = False
+
+
+def signin_stage() -> str | None:
+    """Live status for the page: "waiting" (sign-in window open), "saving" (signed in,
+    collecting the session), "fetching" (getting the classes), or None."""
+    if FETCH_STAGE["on"]:
+        return "fetching"
+    ba = sys.modules.get("browser_auth")
+    return ba.STAGE if ba and ba.signing_in() else None
+
+
+def browser_in_the_way() -> bool:
+    """macOS profile mode: the student's own Chrome is open, so a sign-in needs it closed
+    for a moment (passkeys don't reach a second Chrome). Only checked while signed out."""
+    if ug.auth_mode() != "profile" or sys.platform != "darwin":
+        return False
+    try:
+        import browser_auth
+        return browser_auth.user_browser_open()
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def show_dashboard(port: int) -> None:
@@ -355,7 +419,16 @@ class State:
 
     def ensure_data(self) -> None:
         """First run only: fetch once. Requests that arrive meanwhile wait on the lock
-        and then find the data already there, instead of each starting a new fetch."""
+        and then find the data already there, instead of each starting a new fetch.
+        With data at hand it never waits: a fetch running in the background (after a
+        sign-in) must not stall the page's other requests."""
+        if self.raw is not None:
+            if self.lock.acquire(blocking=False):
+                try:
+                    self._reload_if_newer()
+                finally:
+                    self.lock.release()
+            return
         with self.lock:
             self._reload_if_newer()
             if self.raw is not None:
@@ -379,10 +452,12 @@ class State:
         v["done"] = gdb.get_done(conn)
         dd.apply_done(v, v["done"])
         bb = ug._LIVE
-        v["auth"] = {**self.auth, "mode": ug.auth_mode(), "session_expires":
+        v["auth"] = {**self.auth, "mode": ug.auth_mode(), "browser_open": browser_in_the_way() if self.auth.get("signed_out") else False, "session_expires":
                      datetime.fromtimestamp(bb.expires(), timezone.utc).isoformat()
                      if bb is not None and bb.expires() else None}
         v["server"] = server_info()
+        v["partial"] = bool(self.raw.get("partial"))      # quick class list; full fetch running
+        v["refreshing"] = BG_FETCH["on"]
         v["fetch_errors"] = self.raw.get("errors", [])   # what failed and is showing older data
         try:   # every upcoming syllabus date must be accounted for
             v["syllabus_gaps"] = sa.audit(self.rules(), v, self.weights.parent)
@@ -399,6 +474,14 @@ class State:
         conn.close()
         return v
 
+    def quick_fill(self) -> None:
+        """Right after a first sign-in: every class's grades in a few seconds
+        (dd.collect_quick), kept in memory only, so the welcome screen can list the classes
+        at once. refresh() replaces it with the full fetch."""
+        with self.lock:
+            if self.raw is None:
+                self.raw = dd.collect_quick()
+
     def refresh(self, force_contents: set[str] | None = None) -> bool:
         """Fetch again unless the last fetch is under COOLDOWN_S old. Returns True if it fetched.
 
@@ -408,7 +491,8 @@ class State:
         asked_at = time.time()
         with self.lock, fetch_lock():            # this process, then every other server
             self._reload_if_newer()
-            fetched = datetime.fromisoformat(self.raw["fetched"]).timestamp() if self.raw else 0
+            fetched = (datetime.fromisoformat(self.raw["fetched"]).timestamp()
+                       if self.raw and not self.raw.get("partial") else 0)   # quick data: always fetch
             if fetched >= asked_at:              # someone (maybe another server) fetched while we waited
                 return False
             if not force_contents and asked_at - fetched < COOLDOWN_S:
@@ -473,7 +557,8 @@ def make_handler(state: State, port: int):
             if isinstance(err, SystemExit):
                 msg = str(err.code)
             if is_signed_out(err):   # expected, not a crash: the page shows a Log in banner
-                return self._json(401, {"error": msg, "signed_out": True, "login_url": LOGIN_URL})
+                return self._json(401, {"error": msg, "signed_out": True, "login_url": LOGIN_URL,
+                                        "mode": ug.auth_mode(), "browser_open": browser_in_the_way()})
             traceback.print_exc()
             self._json(502, {"error": msg or err.__class__.__name__})
 
@@ -484,6 +569,8 @@ def make_handler(state: State, port: int):
             try:
                 if url.path in ("/", "/index.html"):
                     self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+                elif url.path == "/signed-in":
+                    self._send(200, SIGNED_IN_PAGE.encode(), "text/html; charset=utf-8")
                 elif url.path == "/assets/hero.png":
                     self._send(200, (ASSETS / "hero.png").read_bytes(), "image/png")
                 elif url.path == "/api/hello":
@@ -544,22 +631,47 @@ def make_handler(state: State, port: int):
                 # Waits (up to VISIBLE_WAIT_S) while the student signs in in that window, then
                 # fetches and answers with the fresh view. A second click joins the first.
                 port = self.server.server_address[1]
+                try:
+                    body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1024)) or b"{}")
+                except ValueError:
+                    body = {}
+                close_browser = bool(body.get("close_browser"))
+                if close_browser:
+                    # Chrome (and this page with it) closes for the sign-in: stay up meanwhile.
+                    PRESENCE.expect_tab(VISIBLE_GRACE_S)
 
                 def reopen_if_closed() -> None:
-                    time.sleep(3)                    # the old tab says bye, or hello, by now
+                    # After a close-and-reopen, Chrome restores its tabs (this one too); only if
+                    # none comes back after a while does Duely open itself again.
+                    time.sleep(12 if close_browser else 3)
                     if PRESENCE.open_tabs() == 0:
                         show_dashboard(port)
-                if not browser_auth.sign_in_once(visible=True):
+                try:
+                    ok = (browser_auth.sign_in_with_browser_closed() if close_browser
+                          else browser_auth.sign_in_once(visible=True))
+                except browser_auth.BrowserStayedOpen as err:
+                    return self._json(409, {"signed_out": True, "error": str(err)})
+                if not ok:
+                    if close_browser:
+                        threading.Thread(target=reopen_if_closed, daemon=True).start()
                     return self._json(401, {"signed_out": True, "login_url": LOGIN_URL,
                                             "error": "Sign-in didn't finish. Try Log in again."})
                 try:
+                    FETCH_STAGE["on"] = True
                     ug.session(force_new=True)
                     state.auth = {"signed_out": False, "since": None}
                     threading.Thread(target=reopen_if_closed, daemon=True).start()
-                    state.refresh()
+                    # Answer in seconds: the class list now (first run) or the data already
+                    # here, then the full fetch (outlines, announcements, ~20 s) behind it.
+                    state.quick_fill()
+                    BG_FETCH["on"] = True
+                    threading.Thread(target=full_fetch_after_sign_in, args=(state,), daemon=True).start()
                     return self._json(200, {**state.view(), "refreshed": True})
                 except (Exception, SystemExit) as err:  # noqa: BLE001
                     return self._error(err)
+                finally:
+                    FETCH_STAGE["on"] = False
+                    browser_auth._stage(None)
             if url.path == "/api/setup":
                 # First-run setup: save the classes the student picked (and any weights), and
                 # remember that the welcome flow is done.
@@ -764,6 +876,12 @@ def main() -> None:
                 if is_signed_out(err):
                     state.auth = {"signed_out": True, "since": datetime.now(timezone.utc).isoformat()}
     threading.Thread(target=heartbeat, daemon=True).start()
+
+    try:                                   # the sign-in window shows Duely's page once you're in
+        import browser_auth
+        browser_auth.DONE_URL = f"http://127.0.0.1:{args.port}/signed-in"
+    except Exception:  # noqa: BLE001
+        pass
 
     global AUTO
     AUTO = autoupdate.AutoUpdater(HERE.parent)       # the release folder (has UPDATE_FEED when installed)

@@ -37,6 +37,35 @@ def _content_fresh(entry: dict | None) -> bool:
     return age < timedelta(hours=CONTENT_MAX_AGE_H)
 
 
+def collect_quick(workers: int = 8) -> dict:
+    """Only every class's grade columns: no outlines, announcements, calendar or
+    submission checks. A few seconds instead of ~20, so the welcome screen can list the
+    classes right after a first sign-in. Marked "partial": the full collect() follows."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    bb = ug.session()
+    me = bb.me()
+    uid = me["id"]
+
+    def one(course: dict) -> dict | None:
+        try:
+            book = bb.gradebook(course["id"], uid)
+        except Exception:  # noqa: BLE001  (the full fetch reports it properly)
+            return None
+        if not book["items"]:
+            return None
+        return {"name": course.get("displayName") or course.get("name") or course["id"],
+                "code": course.get("courseId"), "id": course["id"], **book}
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        courses = [c for c in pool.map(one, bb.courses(uid)) if c]
+    return {"student": f"{me.get('givenName', '')} {me.get('familyName', '')}".strip(),
+            "user_id": uid, "fetched": datetime.now().astimezone().isoformat(),
+            "courses": courses, "announcements": [], "blocked": [], "all_courses": [],
+            "calendar": [], "calendar_meta": {"fetched": None}, "errors": [],
+            "ann_days": 21, "partial": True}
+
+
 def collect(ann_days: int = 21, previous: dict | None = None,
             force_contents: set[str] | None = None, workers: int = 4) -> dict:
     """Everything the dashboard needs from Blackboard, fetched in parallel.

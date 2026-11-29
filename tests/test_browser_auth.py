@@ -562,3 +562,128 @@ def test_profile_browser_pid_finds_the_main_process_only(monkeypatch, tmp_path):
           f"  12 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome --user-data-dir={prof} --app=x\n")
     monkeypatch.setattr(ba.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": ps})())
     assert ba.profile_browser_pid(prof) == 12
+
+
+# --- one click: close Chrome, sign in, reopen (macOS) ----------------------------------------
+
+def test_only_the_students_own_chrome_counts(monkeypatch):
+    exe = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    ps = (f"  10 {exe}\n"
+          f"  11 {exe} --restore-last-session\n"
+          f"  12 /Applications/Google Chrome.app/Contents/Frameworks/x/Helper --type=renderer\n"
+          f"  13 {exe} --user-data-dir=/Users/x/Library/Application Support/Duely/browser-profile --app=x\n"
+          f"  14 /Applications/Safari.app/Contents/MacOS/Safari\n")
+    monkeypatch.setattr(ba.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": ps})())
+    assert ba.user_browser_pids(exe) == [10, 11]
+
+
+def test_close_sign_in_reopen_always_reopens(monkeypatch):
+    monkeypatch.setattr(ba.sys, "platform", "darwin")
+    exe = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    monkeypatch.setattr(ba, "find_browser", lambda: ("Google Chrome", exe))
+    monkeypatch.setattr(ba, "user_browser_pids", lambda e: [10])
+    steps = []
+    monkeypatch.setattr(ba, "_close_user_browser", lambda e: steps.append("close") or True)
+    monkeypatch.setattr(ba, "_wait_for_duely_browsers_gone", lambda: steps.append("wait"))
+    monkeypatch.setattr(ba, "open_profiles", lambda name: ["Default", "Profile 7"])
+    reopened = []
+    monkeypatch.setattr(ba, "_reopen_user_browser",
+                        lambda e, profiles=None, new_instance=False: steps.append("reopen-now" if new_instance else "reopen") or reopened.append(profiles))
+
+    def ok_sign_in(visible=True, timeout=None, after_human=None):
+        steps.append("signed in"); after_human(); steps.append("session saved"); return "BbRouter=x"
+    monkeypatch.setattr(ba, "sign_in_once", ok_sign_in)
+    assert ba.sign_in_with_browser_closed() == "BbRouter=x"
+    assert steps == ["close", "signed in", "reopen-now", "session saved"], "Chrome comes back the moment you're in"
+    assert reopened == [["Default", "Profile 7"]], "the profiles that were open come back"
+    steps.clear()
+    monkeypatch.setattr(ba, "sign_in_once", lambda visible=True, timeout=None, after_human=None: steps.append("sign in") or None)
+    assert ba.sign_in_with_browser_closed() is None and steps[-2:] == ["wait", "reopen"], "reopened even when sign-in fails"
+
+
+def test_chrome_that_wont_quit_is_never_forced(monkeypatch):
+    monkeypatch.setattr(ba.sys, "platform", "darwin")
+    monkeypatch.setattr(ba, "find_browser", lambda: ("Google Chrome", "/x/Google Chrome"))
+    monkeypatch.setattr(ba, "user_browser_pids", lambda e: [10])
+    monkeypatch.setattr(ba, "_close_user_browser", lambda e: False)
+    monkeypatch.setattr(ba, "sign_in_once", lambda **k: pytest.fail("signed in with Chrome still open"))
+    with pytest.raises(ba.BrowserStayedOpen):
+        ba.sign_in_with_browser_closed()
+
+
+def test_windows_and_closed_chrome_skip_the_close_step(monkeypatch):
+    monkeypatch.setattr(ba, "_close_user_browser", lambda e: pytest.fail("closed a browser it shouldn't"))
+    monkeypatch.setattr(ba, "sign_in_once", lambda visible=True, timeout=None, after_human=None: "ok")
+    monkeypatch.setattr(ba, "find_browser", lambda: ("Microsoft Edge", r"C:\x\msedge.exe"))
+    monkeypatch.setattr(ba.sys, "platform", "win32")
+    assert ba.sign_in_with_browser_closed() == "ok"
+    monkeypatch.setattr(ba.sys, "platform", "darwin")
+    monkeypatch.setattr(ba, "user_browser_pids", lambda e: [])
+    assert ba.sign_in_with_browser_closed() == "ok"
+
+
+def test_open_profiles_never_reopens_a_duely_profile(monkeypatch, tmp_path):
+    import json as _json
+    monkeypatch.setattr(ba.Path, "home", lambda: tmp_path)
+    ls = tmp_path / "Library/Application Support/Google/Chrome/Local State"
+    ls.parent.mkdir(parents=True)
+    ls.write_text(_json.dumps({"profile": {"last_active_profiles": ["Duely", "Default", "Gone"],
+                                           "info_cache": {"Default": {}, "Duely": {}}}}))
+    assert ba.open_profiles("Google Chrome") == ["Default"]
+    ls.write_text(_json.dumps({"profile": {"last_used": "Profile 3", "info_cache": {"Profile 3": {}}}}))
+    assert ba.open_profiles("Google Chrome") == ["Profile 3"]
+    assert ba.open_profiles("Safari") == []
+
+
+def test_session_file_shows_arrival_quickly(tmp_path):
+    now = time.time()
+    stamp = lambda t: int((t + ba._CHROME_EPOCH_S) * 1_000_000)   # Chrome names files by time
+    s = tmp_path / "Default" / "Sessions"
+    s.mkdir(parents=True)
+    (s / f"Session_{stamp(now)}").write_bytes(b"...https://learn.uark.edu/auth-saml/...")
+    assert not ba._session_shows_blackboard(tmp_path, now - 5)
+    # the closed-tabs list and an older launch's file can name Blackboard from before: ignored
+    (s / f"Tabs_{stamp(now)}").write_bytes(b"...https://learn.uark.edu/ultra/stream...")
+    (s / f"Session_{stamp(now - 3600)}").write_bytes(b"...https://learn.uark.edu/ultra/stream...")
+    assert not ba._session_shows_blackboard(tmp_path, now - 5)
+    # this launch's tabs (Chrome writes them as Session_ or Apps_)
+    (s / f"Apps_{stamp(now + 1)}").write_bytes(b"...https://learn.uark.edu/ultra/stream...")
+    assert ba._session_shows_blackboard(tmp_path, now - 5)
+    assert not ba._session_shows_blackboard(tmp_path, now + 60), "only files this launch created count"
+    (s / "Session_garbage").write_bytes(b"learn.uark.edu/ultra")
+    assert not ba._session_shows_blackboard(tmp_path, now + 60)
+
+_REAL_POPEN = __import__("subprocess").Popen      # saved at import, before _clean blocks it
+
+
+def test_non_mac_sign_in_closes_soon_after_arrival(tmp_path, monkeypatch):
+    """Windows/Linux path end to end, with a stand-in browser: a child process (not
+    `open`), arrival seen in the tab file it writes, the done page handed to the running
+    copy, then a polite close. Must finish within ~3 s of arrival, not History's ~11 s."""
+    import stat, subprocess as sp
+    fake = tmp_path / "fake-browser"
+    fake.write_text(f"""#!{sys.executable}
+import os, sys, time, signal
+prof = next(a.split("=", 1)[1] for a in sys.argv if a.startswith("--user-data-dir="))
+run = os.path.join(prof, "running")
+if os.path.exists(run):           # a second launch on a profile in use hands over and exits
+    open(os.path.join(prof, "done-page"), "w").write(sys.argv[-1]); sys.exit(0)
+open(run, "w").close()
+signal.signal(signal.SIGTERM, lambda *a: (os.remove(run), sys.exit(0)))
+time.sleep(0.6)                   # the student signs in...
+s = os.path.join(prof, "Default", "Sessions"); os.makedirs(s, exist_ok=True)
+born = int((time.time() + {ba._CHROME_EPOCH_S}) * 1_000_000)
+open(os.path.join(s, f"Apps_{{born}}"), "wb").write(b"..https://learn.uark.edu/ultra/institution-page..")
+time.sleep(60)
+""")
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setattr(ba, "_mac_bundle", lambda exe: None)       # the Windows/Linux launch path
+    monkeypatch.setattr(ba.subprocess, "Popen", lambda cmd, **k: _REAL_POPEN(cmd, **k) if cmd[0] == str(fake)
+                        else pytest.fail(f"unexpected process: {cmd[0]}"))
+    monkeypatch.setattr(ba, "DONE_URL", "http://127.0.0.1:1/signed-in")
+    t = time.monotonic()
+    assert ba.human_sign_in(str(fake), tmp_path, timeout=20)
+    took = time.monotonic() - t
+    assert took < 4.5, f"closed {took:.1f}s after start (arrival at ~0.6s)"
+    assert (tmp_path / "done-page").read_text().endswith("/signed-in")
+    assert not (tmp_path / "running").exists(), "the window was closed politely (SIGTERM)"
