@@ -44,7 +44,7 @@ CONF = Path.home() / ".config" / "gradebook-release"
 KEY_FILE = CONF / "ed25519.key"
 PUB_FILE = REPO / "scripts" / "release_key.pub"      # public: safe to commit and ship
 BLOCKLIST = CONF / "blocklist.txt"
-SHIP = ["scripts/", "assets/hero.png", "assets/app_icon.png"]
+SHIP = ["scripts/", "assets/hero.png", "assets/app_icon.png", "assets/maker.jpg"]
 PYTHON_PIN = "3.13"     # the launchers run Python 3.13.x; bytecode only works on the same minor version
 REQUIRED = ["VERSION", "scripts/run.py", "scripts/dashboard.html", "scripts/release_key.pub",
             "scripts/dashboard_server", "scripts/updater", "scripts/platform_utils", "scripts/uark_grades"]
@@ -98,6 +98,21 @@ def blocked_words() -> list[str]:
     return [w.strip() for w in BLOCKLIST.read_text().splitlines() if w.strip()]
 
 
+# The maker's own credit (scripts/links.json) is public on purpose: blocked words that are
+# part of its maker / maker_full / linkedin values are allowed in that one file, nowhere else.
+MAKER_FILE = "scripts/links.json"
+
+
+def maker_allowed(words: list[str], data: bytes) -> set[str]:
+    import json as _json
+    try:
+        d = _json.loads(data.decode("utf-8"))
+    except ValueError:
+        return set()
+    public = " ".join(str(d.get(k, "")) for k in ("maker", "maker_full", "linkedin")).lower()
+    return {w for w in words if w.lower() in public}
+
+
 def build_zip(version: str, compiled: bool, words: list[str], feed: str | None = None) -> bytes:
     """Package HEAD's shipped files (+ VERSION) into a zip, checking for leaks."""
     raw = subprocess.run(["git", "-C", str(REPO), "archive", "--format=zip", "HEAD", *SHIP],
@@ -112,7 +127,8 @@ def build_zip(version: str, compiled: bool, words: list[str], feed: str | None =
             data = src.read(name)
             if name.endswith((".py", ".html", ".pub", ".txt", ".json", ".md")):
                 text = data.decode("utf-8", "replace").lower()
-                hits = [w for w in words if w.lower() in text]
+                ok = maker_allowed(words, data) if name == MAKER_FILE else set()
+                hits = [w for w in words if w.lower() in text and w not in ok]
                 if hits:
                     sys.exit(f"refusing to release: {name} contains a blocked personal string ({len(hits)} hit(s))")
             if compiled and name.endswith(".py") and name != "scripts/run.py":

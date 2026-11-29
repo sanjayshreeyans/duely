@@ -94,6 +94,30 @@ svg.i { width: 18px; height: 18px; flex: none; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 46px; padding: 0 22px; border-radius: 999px; border: 0;
        background: var(--surface); box-shadow: var(--shadow); font-weight: 700; font-size: 15px; white-space: nowrap; }
 .btn.primary { background: var(--blue); color: var(--blue-ink); }
+/* "Made by" card above the footer, on every page: a normal Duely card */
+.maker { padding: 34px 0 0; }
+.maker-card { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; padding: 18px 20px;
+  border-radius: 22px; background: var(--surface); box-shadow: var(--shadow); }
+.maker-avatar { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+  background: var(--blue-tint); color: var(--blue-text); font-weight: 800; font-size: 19px; }
+.maker-avatar img, .ob-maker img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ob-maker { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+.ob-maker .ph { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; flex: none; background: var(--blue-tint); }
+.ob-maker b { display: block; font-size: 15px; }
+.ob-maker span { color: var(--ink-2); font-size: 14px; }
+.maker-text b { display: block; font-size: 16px; letter-spacing: -.01em; }
+.maker-text > span { color: var(--ink-2); font-size: 14.5px; }
+.maker-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.maker-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px; border: 0;
+  font-weight: 700; font-size: 14.5px; text-decoration: none; cursor: pointer; white-space: nowrap;
+  background: var(--surface-2); color: var(--ink); }
+.maker-btn:hover { background: var(--sunken); }
+.maker-btn .i { width: 17px; height: 17px; }
+.maker-btn.share { background: var(--blue); color: var(--blue-ink); }
+.maker-btn.share:hover { filter: brightness(1.08); background: var(--blue); }
+.maker-btn .in { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 4px;
+  background: #0a66c2; color: #fff; font: 800 12px/1 system-ui, sans-serif; }
+@media (max-width: 860px) { .maker-card { grid-template-columns: auto 1fr; } .maker-actions { grid-column: 1 / -1; justify-content: flex-start; } }
 .btn.small { height: 40px; padding: 0 18px; font-size: 14px; }
 .btn[disabled] { opacity: .6; cursor: progress; }
 .spin { animation: spin 1s linear infinite; }
@@ -371,6 +395,45 @@ td.r, th.r { text-align: right; }
 .reader-body p:last-child { margin-bottom: 0; }
 .reader-body p.greet, .reader-body p.sign { color: var(--ink-2); }
 .reader-body a { color: var(--blue-text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; font-weight: 500; }
+mark.when[data-when] { cursor: pointer; }
+mark.when[data-when]:hover { background: color-mix(in srgb, var(--gc) 38%, transparent); }
+/* the small "Add to Due" popover, opened next to a day's + or a date in a post */
+.qa { position: absolute; z-index: 60; width: 300px; max-width: calc(100vw - 24px); padding: 14px; border-radius: 18px;
+  background: var(--surface); box-shadow: 0 18px 50px -12px rgb(20 20 25 / .35), 0 0 0 1px var(--hair);
+  display: grid; gap: 8px; animation: qaIn .16s cubic-bezier(.2,.8,.2,1); }
+@keyframes qaIn { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .qa { animation: none; } }
+.qa-head { display: flex; align-items: center; justify-content: space-between; }
+.qa-head b { font-size: 14px; }
+.qa-x { border: 0; background: none; font-size: 20px; line-height: 1; color: var(--muted); padding: 2px 6px; border-radius: 8px; cursor: pointer; }
+.qa-x:hover { background: var(--surface-2); }
+.qa input, .qa select { width: 100%; height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--hair);
+  background: var(--surface-2); color: var(--ink); font: inherit; font-size: 14px; }
+.qa .qa-title { font-weight: 700; font-size: 15px; background: var(--surface); }
+.qa input:focus, .qa select:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
+.qa-row { display: grid; grid-template-columns: 1fr 112px; gap: 8px; }
+.qa-foot { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.qa-hint { margin-left: auto; font-size: 12px; color: var(--muted); }
+.qa-del { border: 0; background: none; color: var(--bad); font-weight: 700; font-size: 13px; padding: 6px 2px; cursor: pointer; }
+/* every day in the 14-day list has a + ; free days are one slim line */
+.day-head { position: relative; }
+.day-add { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; border: 0; display: grid; place-items: center; padding: 0;
+  background: var(--surface-2); color: var(--ink-2); cursor: pointer; }
+.day-add svg { width: 15px; height: 15px; display: block; }
+.due-hint { margin: -6px 0 6px; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+.due-hint .plus-ic { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--surface-2);
+  vertical-align: -4px; }
+.due-hint .plus-ic::before { content: ""; width: 9px; height: 9px;
+  background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat, linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat; }
+.day-add:hover { background: var(--blue-tint); color: var(--blue-text); }
+.day-head.free { margin: 8px 0; color: var(--ink-2); font-weight: 700; }
+.day-head.free span.nd { font-weight: 600; color: var(--muted); }
+/* your own cards */
+.due-link.mine-item { cursor: pointer; }
+.pill-s.yours { background: var(--surface-2); color: var(--ink-2); }
+.mine-done { border: 0; height: 30px; padding: 0 12px; border-radius: 999px; background: var(--surface); color: var(--ink-2);
+  font-weight: 700; font-size: 13px; cursor: pointer; box-shadow: 0 0 0 1px var(--hair); }
+.mine-done:hover { color: var(--good); box-shadow: 0 0 0 1px var(--good); }
 mark.when { background: color-mix(in srgb, var(--gc) 22%, transparent); color: var(--ink); font-weight: 700; padding: 1px 3px; margin: 0 -1px; border-radius: 5px;
             -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 @media (max-width: 960px) { .reader { position: static; } .reader-body { max-height: none; } }
@@ -457,19 +520,37 @@ details.adv summary::-webkit-details-marker { display: none; }
 @media (max-width: 700px) { .mday { min-height: 70px; } .ev { font-size: 0; height: 6px; padding: 0; } .dow { font-size: 11px; padding: 0 2px; } }
 .key-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-weight: 600; }
 
-.trust-head { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 16px; margin-bottom: 12px; }
-.trust-head svg { width: 28px; height: 28px; flex: none; }
-.trust-head.ok { background: var(--good-tint); } .trust-head.ok svg { color: var(--good); }
-.trust-head.warn { background: var(--warn-tint); } .trust-head.warn svg { color: var(--warn); }
-.trust-head.bad { background: var(--bad-tint); } .trust-head.bad svg { color: var(--bad); }
-.trust-head .tt { font-weight: 800; font-size: 17px; } .trust-head .ts { font-size: 14px; color: var(--ink-2); font-weight: 600; }
-.trows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 8px; }
-.trow { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 14px; }
-.trow svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
-.trow.ok svg, .trow.info svg { color: var(--good); } .trow.info svg { color: var(--muted); }
-.trow.warn { background: var(--warn-tint); } .trow.warn svg { color: var(--warn); }
-.trow.bad { background: var(--bad-tint); } .trow.bad svg { color: var(--bad); }
-.trow b { display: block; font-weight: 700; } .trow span { color: var(--ink-2); font-weight: 500; }
+/* "Can you trust this page?": the verdict in one line, what needs a look as a quiet list */
+.trust-top { display: flex; align-items: center; gap: 14px; }
+.trust-badge { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.trust-badge svg { width: 22px; height: 22px; }
+.trust-badge.ok { background: var(--good-tint); color: var(--good); }
+.trust-badge.warn { background: var(--warn-tint); color: var(--warn); }
+.trust-badge.bad { background: var(--bad-tint); color: var(--bad); }
+.trust-top .q { font-size: 13px; font-weight: 600; color: var(--muted); }
+.trust-top .v { font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+.trust-top .v small { font-size: 14px; font-weight: 600; color: var(--ink-2); margin-left: 6px; }
+.trust-pass { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px;
+  border-radius: 999px; border: 0; background: var(--surface-2); color: var(--ink-2); font-weight: 700; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.trust-pass:hover { background: var(--sunken); }
+.trust-pass svg { width: 15px; height: 15px; color: var(--good); }
+.trust-pass .chev { transition: transform .2s; color: var(--muted); }
+.trust-pass[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.tlist { margin: 14px 0 0; border-top: 1px solid var(--hair); }
+.titem { display: grid; grid-template-columns: 30px 1fr; gap: 12px; align-items: start; padding: 12px 2px; border-bottom: 1px solid var(--hair); }
+.titem:last-child { border-bottom: 0; }
+.titem .ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; }
+.titem .ic svg { width: 17px; height: 17px; }
+.titem.warn .ic { background: var(--warn-tint); color: var(--warn); }
+.titem.bad .ic { background: var(--bad-tint); color: var(--bad); }
+.titem b { display: block; font-weight: 700; font-size: 14.5px; }
+.titem span { display: block; color: var(--ink-2); font-size: 14px; margin-top: 1px; }
+.tpassed { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 4px 20px; margin: 12px 0 0;
+  padding: 12px 0 0; border-top: 1px solid var(--hair); }
+.tpassed div { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--ink-2); padding: 4px 0; }
+.tpassed svg { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--good); }
+.tpassed .info svg { color: var(--muted); }
+.tpassed b { font-weight: 600; color: var(--ink); }
 footer { padding: 26px 0 calc(40px + env(safe-area-inset-bottom, 0px)); color: var(--muted); font-size: 13.5px; font-weight: 600; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
 footer code { font-size: 13px; }
@@ -532,6 +613,39 @@ footer code { font-size: 13px; }
 .ob-spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: obSpin .8s linear infinite; flex: none; }
 @keyframes obSpin { to { transform: rotate(360deg); } }
 .ob-classes { display: grid; gap: 10px; margin: 0 0 24px; }
+/* alerts step: three notifications as they will look on the Mac */
+.ob-notes { display: grid; gap: 10px; margin: 0 0 24px; }
+.ob-note { display: grid; grid-template-columns: 38px 1fr auto; gap: 12px; align-items: start; padding: 12px 14px;
+  border-radius: 18px; background: var(--surface); border: 1px solid var(--hair); box-shadow: var(--shadow);
+  opacity: 0; transform: translateY(8px) scale(.98); animation: obNote .5s cubic-bezier(.2,.8,.2,1) forwards; }
+.ob-note:nth-child(2) { animation-delay: .25s; } .ob-note:nth-child(3) { animation-delay: .5s; }
+@keyframes obNote { to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ob-note { animation: none; opacity: 1; transform: none; } }
+.ob-note svg.ob-icon { width: 38px; height: 38px; margin: 0; filter: none; }
+.ob-note b { display: block; font-size: 14.5px; line-height: 1.3; }
+.ob-note .ob-nsub { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.ob-note .ob-nmsg { display: block; font-size: 13.5px; color: var(--ink-2); margin-top: 2px; }
+.ob-note time { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.ob-point { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; margin: 0 0 22px;
+  background: var(--blue-tint); color: var(--blue-text); font-weight: 600; }
+.ob-point .arrow { margin-left: auto; font-size: 26px; line-height: 1; animation: obPoint 1.1s ease-in-out infinite; }
+@keyframes obPoint { 50% { transform: translate(5px, -5px); } }
+@media (prefers-reduced-motion: reduce) { .ob-point .arrow { animation: none; } }
+.ob-steps-fix { margin: 0 0 22px; padding-left: 22px; color: var(--ink-2); font-size: 15px; display: grid; gap: 6px; }
+#love-card .alert { margin: 14px 0 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#love-card .t { flex: 1 1 240px; }
+#love-card .heart { font-size: 22px; line-height: 1; }
+#love-card .x { background: none; border: 0; color: var(--muted); font-weight: 600; padding: 8px 4px; }
+.ob-share { display: flex; gap: 10px; flex-wrap: wrap; margin: -8px 0 26px; }
+.ob-share .act { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px;
+  border: 1px solid var(--hair); background: var(--surface-2); color: var(--ink); font-weight: 700; font-size: 14.5px;
+  text-decoration: none; cursor: pointer; }
+.ob-share .act:hover { background: var(--sunken); }
+
+.ob-share .act .in { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 4px;
+  background: #0a66c2; color: #fff; font: 800 12px/1 system-ui, sans-serif; }
+#alerts-card .alert { margin: 14px 0 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+#alerts-card .t { flex: 1 1 260px; }
 .ob-class { border: 1px solid var(--hair); border-radius: 16px; padding: 12px 14px; background: var(--surface); }
 .ob-class.off { opacity: .55; }
 .ob-class-head { display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: center; }
@@ -597,6 +711,8 @@ footer code { font-size: 13px; }
 </nav>
 <div id="update-banner" hidden></div>
 <div id="login-banner" hidden></div>
+<div id="alerts-card" hidden></div>
+<div id="love-card" hidden></div>
 <div id="warn-banner"></div>
 
 <!-- ============================ OVERVIEW ============================ -->
@@ -645,7 +761,7 @@ footer code { font-size: 13px; }
       <div class="filters"><button class="fbtn" id="sub-toggle" aria-pressed="true">Showing submitted</button><button class="fbtn" id="cal-all" aria-pressed="true">Show all days</button></div></div>
     <div class="cal" id="cal"></div>
     <div class="due-cols">
-      <div class="card"><div class="card-title" id="due-title">Next 14 days</div><div id="due-list"></div></div>
+      <div class="card"><div class="card-title" id="due-title">Next 14 days</div><p class="due-hint">Hold a card to mark it done · <span class="plus-ic" aria-hidden="true"></span> adds your own</p><div id="due-list"></div></div>
       <div>
         <div class="card"><div class="card-title">Share of your grade due each day</div><div class="chart-box" style="height:220px"><canvas id="load-chart"></canvas></div></div>
         <div class="card" style="margin-top:18px"><div class="card-title">Needs attention</div><div id="due-flags"></div></div>
@@ -699,8 +815,31 @@ footer code { font-size: 13px; }
   <div id="ob-body"></div>
 </div></div>
 
-<footer><div class="wrap"><span id="foot"></span><span><a href="#" id="welcome-link">Welcome tour</a> · Agents: <code>GET /api/data</code> · <code>POST /api/refresh</code> · <code>PUT /api/weights</code></span></div></footer>
+<section class="maker" aria-label="About Duely's maker"><div class="wrap"><div class="maker-card">
+  <div class="maker-avatar" id="maker-initial" aria-hidden="true">D</div>
+  <div class="maker-text">
+    <b>Made by <span data-maker-full>a student</span></b>
+    <span>A student who built Duely to keep up with classes. It's free: if it helps you, share it with a friend.</span>
+  </div>
+  <div class="maker-actions">
+    <button class="maker-btn share" data-share><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v5a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-5"/></svg>Share with a friend</button>
+    <a class="maker-btn" id="maker-li" href="#" target="_blank" rel="noopener" hidden><span class="in" aria-hidden="true">in</span>Connect on LinkedIn</a>
+    <a class="maker-btn plain" id="maker-review" href="#" target="_blank" rel="noopener" hidden>★ Leave a review</a>
+  </div>
+</div></div></section>
+
+<footer><div class="wrap"><span id="foot" title=""></span><span class="credit"><a href="#" id="welcome-link">Welcome tour</a><span id="review-wrap" hidden> · <a id="review-link" href="#" target="_blank" rel="noopener">Leave a review</a></span></span></div></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="qa" id="qa" role="dialog" aria-label="Add to your due list" hidden>
+  <div class="qa-head"><b id="qa-heading">Add to Due</b><button class="qa-x" id="qa-close" aria-label="Close">×</button></div>
+  <input class="qa-title" id="qa-title" placeholder="What's due?" maxlength="140" autocomplete="off">
+  <div class="qa-row">
+    <input type="date" id="qa-date" aria-label="Date">
+    <input type="time" id="qa-time" aria-label="Time" value="23:59">
+  </div>
+  <select id="qa-course" aria-label="Class (optional)"></select>
+  <div class="qa-foot"><button class="qa-del" id="qa-del" hidden>Delete</button><span class="qa-hint">Enter to save</span><button class="act primary" id="qa-save">Add</button></div>
+</div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -772,9 +911,96 @@ function route() {
 window.addEventListener("hashchange", route);
 
 /* ---------------- render ---------------- */
+/* ---------- share, LinkedIn, reviews ---------- */
+const LINKS = () => VIEW?.links || {};
+function wireLinks() {
+  const L = LINKS();
+  const li = $("#li-link"); if (li) { li.textContent = L.maker || "a student"; if (L.linkedin) li.href = L.linkedin; }
+  const rv = $("#review-link"); if (rv && L.review) { rv.href = L.review; $("#review-wrap").hidden = false; }
+  document.querySelectorAll("[data-maker]").forEach(e => e.textContent = L.maker || "a student");
+  document.querySelectorAll("[data-maker-full]").forEach(e => e.textContent = L.maker_full || L.maker || "a student");
+  const ini = $("#maker-initial");
+  if (ini && L.photo) ini.innerHTML = `<img src="${esc(L.photo)}" alt="${esc(L.maker_full || L.maker || "")}" width="52" height="52">`;
+  else if (ini && L.maker) ini.textContent = L.maker.trim()[0].toUpperCase();
+  const mli = $("#maker-li"); if (mli && L.linkedin) { mli.href = L.linkedin; mli.hidden = false; }
+  const mrv = $("#maker-review"); if (mrv && L.review) { mrv.href = L.review; mrv.hidden = false; }
+}
+// Share: the system share sheet (Messages, AirDrop, Mail…) where the browser has one, else copy.
+async function shareDuely() {
+  const L = LINKS(), url = L.share || "https://github.com/sanjayshreeyans/duely";
+  const text = L.share_text || "I use Duely to see my real grades and everything due on Blackboard. It's free:";
+  try {
+    if (navigator.share) { await navigator.share({ title: "Duely", text, url }); return; }
+  } catch (e) { if (e?.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); toast("Link copied. Paste it to a friend."); }
+  catch { toast(url, 8000); }
+}
+document.addEventListener("click", e => {
+  if (e.target.closest?.("#share-link, [data-share]")) { e.preventDefault(); shareDuely(); }
+});
+
+// "Enjoying Duely?": once, after a week of use; "Not now" waits a month, "Don't ask" never again.
+function showLoveCard() {
+  const el = $("#love-card");
+  let first = 0, later = 0, never = false;
+  try {
+    first = +localStorage.getItem("duely.firstSeen") || 0;
+    if (!first) { first = Date.now(); localStorage.setItem("duely.firstSeen", String(first)); }
+    later = +localStorage.getItem("duely.loveLater") || 0;
+    never = localStorage.getItem("duely.love") === "never";
+  } catch { return; }
+  const want = !never && Date.now() - first > 7 * 864e5 && Date.now() > later && $("#alerts-card").hidden;   // one card at a time
+  el.hidden = !want;
+  if (!want) return;
+  const L = LINKS();
+  el.innerHTML = `<div class="wrap"><div class="alert"><span class="heart" aria-hidden="true">💙</span>
+    <div class="t"><b>Enjoying Duely?</b><div class="d" style="margin-top:2px">It's free and made by a student. Sharing it is the best thank-you.</div></div>
+    <button class="act primary" data-share>Share with a friend</button>
+    ${L.linkedin ? `<a class="act" href="${esc(L.linkedin)}" target="_blank" rel="noopener">Connect on LinkedIn</a>` : ""}
+    ${L.review ? `<a class="act" href="${esc(L.review)}" target="_blank" rel="noopener">Leave a review</a>` : ""}
+    <button class="x" id="love-later">Not now</button><button class="x" id="love-never">Don't ask again</button></div></div>`;
+}
+document.addEventListener("click", e => {
+  if (e.target.closest?.("#love-later")) { try { localStorage.setItem("duely.loveLater", String(Date.now() + 30 * 864e5)); } catch {} $("#love-card").hidden = true; }
+  if (e.target.closest?.("#love-never")) { try { localStorage.setItem("duely.love", "never"); } catch {} $("#love-card").hidden = true; }
+});
+
+/* The big headline says the most useful thing right now, most urgent first:
+   overdue > due tonight > a new grade > a class below a B > due tomorrow > all good. */
+function headline(v) {
+  const short = t => { t = (t || "").replace(/\s*\([^)]*\)\s*$/, ""); return t.length > 30 ? t.slice(0, 28).trimEnd() + "…" : t; };
+  const now = new Date(), endToday = new Date(now); endToday.setHours(23, 59, 59, 999);
+  const endTomorrow = new Date(endToday.getTime() + 864e5);
+  const at = d => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const name = (v.student || "").split(" ")[0];
+  const over = v.due?.overdue_not_submitted || [];
+  if (over.length === 1) return `${short(over[0].item)} is overdue.`;
+  if (over.length > 1) return `${over.length} things are overdue.`;
+  const open = (v.due?.due_soon || []).map(r => ({ ...r, d: new Date(r.due_local) })).filter(r => r.d > now);
+  const tonight = open.filter(r => r.d <= endToday);
+  if (tonight.length === 1) return `${short(tonight[0].item)} due at ${at(tonight[0].d)}.`;
+  if (tonight.length > 1) return `${tonight.length} things due tonight.`;
+  const fresh = (v.recent || []).filter(r => r.new_score != null && r.at && now - new Date(r.at) < 864e5);
+  if (fresh.length) {
+    const r = fresh[0], pct = r.possible ? Math.round(r.new_score / r.possible * 100) + "%" : r.new_score;
+    return fresh.length === 1 ? `${pct} on ${short(r.item)}.` : `${fresh.length} new grades.`;
+  }
+  const low = v.courses.filter(c => c.grade != null && c.grade < 80).sort((a, b) => a.grade - b.grade)[0];
+  if (low) return `${low.label} needs a look: ${Math.round(low.grade)}%.`;
+  const tomorrow = open.filter(r => r.d > endToday && r.d <= endTomorrow);
+  if (tomorrow.length === 1) return `${short(tomorrow[0].item)} due tomorrow.`;
+  if (tomorrow.length > 1) return `${tomorrow.length} things due tomorrow.`;
+  if (v.courses.length && v.courses.every(c => (c.letter || "").startsWith("A"))) return `Straight A's${name ? ", " + name : ""}.`;
+  if (!open.length) return "All caught up.";
+  return v.term ? `${v.term}, at a glance.` : "Your semester, at a glance.";
+}
+
 let FOLLOW_T = null;
 function render(v) {
   VIEW = v;
+  showAlertsCard(v);
+  wireLinks();
+  showLoveCard();
   const f = D(v.fetched);
   // Right after a sign-in the server answers with the quick class list (or the data it
   // had) and keeps fetching the rest; check back until that is in, then show it.
@@ -782,8 +1008,7 @@ function render(v) {
   if (v.partial || v.refreshing) FOLLOW_T = setTimeout(async () => { try { render(await api("/api/data")); } catch {} }, 2500);
   $("#chip-text").textContent = v.partial || v.refreshing ? "Getting the rest from Blackboard…"
     : `Updated ${wd(f, "long")} ${hm(f)} · ${SIGNED_OUT ? "signed out, not live" : "live from Blackboard"}`;
-  $("#foot").textContent = `${v.student}${v.term ? " · " + v.term : ""} · fetched ${md(f)}, ${hm(f)} · weights: ${v.weights_path || "none"}`;
-  if (v.term) $("#headline").textContent = `${v.term}, at a glance.`;
+  $("#headline").textContent = headline(v);
   ACKED = new Set(v.acks || []);
   badges(v); renderHealth(v);
   Object.keys(WIF).forEach(k => { if (wifActive(k)) wifRun(k); });
@@ -805,6 +1030,7 @@ function impactChip(impact, possible) {
   return `<span class="impact n ${t}" title="${possible ? fmt(num(possible)) + " pts · " : ""}${impact.toFixed(2)}% of your final grade">${txt}% of grade</span>`;
 }
 function dueRow(r) {
+  if (r.mine) return mineRow(r);
   const d = D(r.due_local), tag = r.url ? "a" : "div";
   const dk = `${r.course}|${r.item}|${r.due_local}`;
   const canMark = !r.submitted || r.marked_done;   // Blackboard-confirmed items aren't yours to undo
@@ -820,6 +1046,114 @@ function dueRow(r) {
     ${r.note ? `<span class="meta note">${esc(r.note)}</span>` : ""}
   </${tag}>`;
 }
+// A card you added yourself: click to edit, "Done" to tick it off.
+function mineRow(r) {
+  const d = D(r.due_local);
+  return `<div class="due-link tinted mine-item ${r.submitted ? "is-done" : ""}" style="--c:${r.slot != null ? col(r.slot) : "var(--muted)"}" data-mine-id="${esc(r.id)}" role="button" tabindex="0" title="Click to edit">
+    <span class="date-badge n"><span>${esc(wd(d))}</span><b>${d.getDate()}</b></span>
+    <span class="what">${esc(r.item)}</span>
+    <span class="go"><span class="pill-s yours">Yours</span><button class="mine-done" data-mine-done="${esc(r.id)}" data-done="${r.submitted ? 0 : 1}">${r.submitted ? "Undo" : "✓ Done"}</button></span>
+    <span class="meta">${esc(r.course)} · ${hm(d)} · ${rel(d)}</span>
+    ${r.note ? `<span class="meta note">${esc(r.note)}</span>` : ""}
+  </div>`;
+}
+
+/* ---------- the "Add to Due" popover ---------- */
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const QA = { id: null };
+function qaOpen(anchor, { title = "", date, time = "23:59", course = "", slot = null, id = null } = {}) {
+  QA.id = id;
+  const box = $("#qa");
+  const opts = [["Personal", ""], ...(VIEW?.courses || []).map(c => [c.label, String(c.slot)])];
+  $("#qa-course").innerHTML = opts.map(([label, sl]) => `<option value="${esc(sl)}" ${(slot != null ? String(slot) === sl : course === label) ? "selected" : ""}>${esc(label)}</option>`).join("");
+  $("#qa-title").value = title; $("#qa-date").value = date || isoDay(new Date()); $("#qa-time").value = time;
+  $("#qa-heading").textContent = id ? "Edit" : "Add to Due";
+  $("#qa-save").textContent = id ? "Save" : "Add"; $("#qa-del").hidden = !id;
+  box.hidden = false;
+  // right next to what was clicked: below it if there's room, else above; kept on screen
+  const r = anchor.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+  let left = r.left + r.width / 2 - w / 2, top = r.bottom + 8;
+  if (top + h > innerHeight - 8) top = r.top - h - 8;
+  left = Math.max(12, Math.min(left, innerWidth - w - 12)); top = Math.max(12, top);
+  box.style.left = `${left + scrollX}px`; box.style.top = `${top + scrollY}px`;
+  setTimeout(() => { $("#qa-title").focus(); $("#qa-title").select(); }, 20);
+}
+function qaClose() { $("#qa").hidden = true; QA.id = null; }
+async function qaSave() {
+  const title = $("#qa-title").value.trim(), date = $("#qa-date").value, time = $("#qa-time").value || "23:59";
+  if (!title) { $("#qa-title").focus(); return; }
+  if (!date) { $("#qa-date").focus(); return; }
+  const sel = $("#qa-course"), slot = sel.value === "" ? null : +sel.value;
+  const editing = !!QA.id;
+  const body = { action: editing ? "update" : "add", id: QA.id, title, due: `${date}T${time}`, slot,
+                 course: sel.options[sel.selectedIndex]?.text || "Personal" };
+  try {
+    await api("/api/mine", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    qaClose(); toast(editing ? "Saved." : `Added to ${new Date(`${date}T${time}`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}.`);
+    render(await api("/api/data"));
+  } catch (e) { toast(e.message || "Couldn't save that."); }
+}
+async function mineAction(body) {
+  try { await api("/api/mine", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        render(await api("/api/data")); }
+  catch (e) { toast(e.message || "Couldn't save that."); }
+}
+// What date does a highlighted phrase in a post mean? Read relative to when it was posted.
+function whenFromText(text, posted, sentence) {
+  const t = text.toLowerCase(), base = new Date(posted); let d = null, time = null;
+  const tm = t.match(/(\d{1,2})(?::(\d{2}))?\s?([ap])\.?m\.?/) || t.match(/^(\d{1,2}):(\d{2})$/);
+  if (tm) { let h = +tm[1] % 12; if (tm[3] === "p") h += 12; if (!tm[3]) h = +tm[1]; time = `${String(h).padStart(2, "0")}:${tm[2] || "00"}`; }
+  const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const md2 = t.match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})/);
+  const num = t.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+  const wdm = t.match(/(sun|mon|tues|wednes|thurs|fri|satur)day/);
+  if (md2) { d = new Date(base.getFullYear(), months.indexOf(md2[1]), +md2[2]); }
+  else if (num) { const y = num[3] ? (+num[3] < 100 ? 2000 + +num[3] : +num[3]) : base.getFullYear(); d = new Date(y, +num[1] - 1, +num[2]); }
+  else if (wdm) {
+    const want = ["sun", "mon", "tues", "wednes", "thurs", "fri", "satur"].indexOf(wdm[1]);
+    d = new Date(base); d.setHours(0, 0, 0, 0);
+    do { d.setDate(d.getDate() + 1); } while (d.getDay() !== want);
+    // "next week" and it landed in the same week as the post: one more week
+    const startOfWeek = x => { const y = new Date(x); y.setDate(y.getDate() - ((y.getDay() + 6) % 7)); y.setHours(0, 0, 0, 0); return +y; };
+    if (/next week/i.test(sentence) && startOfWeek(d) === startOfWeek(base)) d.setDate(d.getDate() + 7);
+  } else if (time) { d = new Date(base); }
+  if (d && !md2 && !num && !wdm) {} // time only: the post's own day
+  if (d && (md2 || num) && d < new Date(base.getFullYear(), base.getMonth() - 2, 1)) d.setFullYear(d.getFullYear() + 1);
+  return d ? { date: isoDay(d), time: time || "23:59" } : null;
+}
+
+document.addEventListener("click", e => {
+  const add = e.target.closest?.("[data-add-day]");
+  if (add) { e.preventDefault(); qaOpen(add, { date: add.dataset.addDay }); return; }
+  const done = e.target.closest?.("[data-mine-done]");
+  if (done) { e.preventDefault(); e.stopPropagation(); mineAction({ action: "update", id: done.dataset.mineDone, done: done.dataset.done === "1" }); return; }
+  const mine = e.target.closest?.("[data-mine-id]");
+  if (mine) {
+    const all = [...(VIEW?.due?.due_soon || []), ...(VIEW?.due?.overdue_not_submitted || []), ...(VIEW?.due?.submitted_waiting || [])];
+    const r = all.find(x => x.id === mine.dataset.mineId); if (!r) return;
+    const d = D(r.due_local);
+    qaOpen(mine, { id: r.id, title: r.item, date: isoDay(d), time: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`, slot: r.slot, course: r.course });
+    return;
+  }
+  const when = e.target.closest?.("mark.when[data-when]");
+  if (when) {
+    const a = VIEW?.announcements?.[STATE.post]; if (!a) return;
+    const sentence = when.closest("p")?.textContent || "";
+    const guess = whenFromText(when.dataset.when, a.posted_local, sentence) || { date: isoDay(new Date()), time: "23:59" };
+    qaOpen(when, { ...guess, title: a.title, slot: a.slot, course: a.course });
+    return;
+  }
+  if (e.target.closest?.("#qa-save")) { qaSave(); return; }
+  if (e.target.closest?.("#qa-close")) { qaClose(); return; }
+  if (e.target.closest?.("#qa-del")) { const id = QA.id; qaClose(); mineAction({ action: "delete", id }); toast("Deleted."); return; }
+  if (!$("#qa").hidden && !e.target.closest?.("#qa")) qaClose();     // a click outside closes it
+});
+document.addEventListener("keydown", e => {
+  if ($("#qa").hidden) return;
+  if (e.key === "Escape") { e.preventDefault(); qaClose(); }
+  if (e.key === "Enter" && e.target.closest?.("#qa") && e.target.tagName !== "SELECT") { e.preventDefault(); qaSave(); }
+});
+
 function flagsHTML(v) {
   const rows = [
     ...v.due.scored_zero.map(r => ["bad", "i-bad", "Scored 0", r, "Did you do it? If yes, it may be a sync problem: email the instructor with a screenshot.", "z"]),
@@ -844,16 +1178,25 @@ function flagsHTML(v) {
 /* ---- "Can you trust this page?" ---- */
 function renderTrust(v) {
   const h = v.health || [], worst = h.some(x => x.level === "bad") ? "bad" : h.some(x => x.level === "warn") ? "warn" : "ok";
-  const head = { ok: ["All clear", "Everything this page shows was verified."],
-                 warn: ["Mostly trustworthy", "A few things need a look before you rely on it."],
-                 bad: ["Don't rely on this yet", "Something is missing or failed; fix the red items first."] }[worst];
+  const verdict = { ok: "All clear", warn: "Mostly trustworthy", bad: "Don't rely on this yet" }[worst];
   const icon = { ok: "i-good", info: "i-good", warn: "i-warn", bad: "i-bad" };
-  const [open, closed] = [h.filter(x => x.level !== "ok" && x.level !== "info"), h.filter(x => x.level === "ok" || x.level === "info")];
-  const row = x => `<div class="trow ${x.level}"><svg><use href="#${icon[x.level]}"/></svg><div><b>${esc(x.title)}</b>${x.detail ? `<span>${esc(x.detail)}</span>` : ""}</div></div>`;
-  $("#trust").innerHTML = `<div class="trust-head ${worst}"><svg><use href="#${icon[worst]}"/></svg><div><div class="tt">Can you trust this page? ${esc(head[0])}</div><div class="ts">${esc(head[1])}</div></div></div>
-    <div class="trows">${open.map(row).join("")}</div>
-    <details class="items" ${open.length ? "" : "open"}><summary>${closed.length} check${closed.length === 1 ? "" : "s"} passed or informational</summary><div class="trows" style="margin-top:10px">${closed.map(row).join("")}</div></details>`;
+  const open = h.filter(x => x.level === "warn" || x.level === "bad");
+  const passed = h.filter(x => x.level === "ok" || x.level === "info");
+  const note = open.length ? `${open.length} thing${open.length === 1 ? "" : "s"} to look at` : "everything checked out";
+  const wasOpen = $("#trust .trust-pass")?.getAttribute("aria-expanded") === "true";
+  $("#trust").innerHTML = `<div class="trust-top">
+      <div class="trust-badge ${worst}"><svg><use href="#${icon[worst]}"/></svg></div>
+      <div><div class="q">Can you trust this page?</div><div class="v">${esc(verdict)}<small>${esc(note)}</small></div></div>
+      ${passed.length ? `<button class="trust-pass" aria-expanded="${wasOpen}" aria-controls="tpassed"><svg><use href="#i-good"/></svg>${passed.length} check${passed.length === 1 ? "" : "s"} passed<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>` : ""}
+    </div>
+    ${open.length ? `<div class="tlist">${open.map(x => `<div class="titem ${x.level}"><div class="ic"><svg><use href="#${icon[x.level]}"/></svg></div><div><b>${esc(x.title)}</b>${x.detail ? `<span>${esc(x.detail)}</span>` : ""}</div></div>`).join("")}</div>` : ""}
+    <div class="tpassed" id="tpassed" ${wasOpen ? "" : "hidden"}>${passed.map(x => `<div class="${x.level}"><svg><use href="#${icon[x.level]}"/></svg><span><b>${esc(x.title)}</b>${x.detail ? ` · ${esc(x.detail)}` : ""}</span></div>`).join("")}</div>`;
 }
+document.addEventListener("click", e => {
+  const b = e.target.closest?.("#trust .trust-pass"); if (!b) return;
+  const on = b.getAttribute("aria-expanded") !== "true";
+  b.setAttribute("aria-expanded", String(on)); $("#tpassed").hidden = !on;
+});
 
 /* ---- overview ---- */
 function renderOverview(v) {
@@ -1100,11 +1443,21 @@ function renderDue(v) {
   $("#sub-toggle").setAttribute("aria-pressed", !STATE.hideSubmitted);
   $("#sub-toggle").textContent = STATE.hideSubmitted ? "Hiding submitted" : "Showing submitted";
   $("#due-title").textContent = STATE.day ? `${wd(D(shown[0]?.due_local || Date.now()), "long")}, ${md(D(shown[0]?.due_local || Date.now()))}` : `Next ${v.days} days`;
-  let last = null;
-  $("#due-list").innerHTML = shown.map(r => {
-    const d = D(r.due_local), k = dayKey(d), head = k !== last && !STATE.day ? `<div class="day-head">${esc(wd(d, "long"))}, ${esc(md(d))} <span>${rel(d)}</span></div>` : "";
-    last = k; return head + dueRow(r);
-  }).join("") || `<div class="empty">Nothing due in the next ${v.days} days.</div>`;
+  const plus = d => `<button class="day-add" data-add-day="${isoDay(d)}" aria-label="Add something due ${esc(wd(d, "long"))}, ${esc(md(d))}" title="Add to this day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></button>`;
+  if (STATE.day) {
+    $("#due-list").innerHTML = shown.map(dueRow).join("") || `<div class="empty">Nothing due that day.</div>`;
+  } else {
+    // every day of the window gets a header and a + ; days with nothing due are one slim line
+    const byK = new Map(); shown.forEach(r => { const k = dayKey(D(r.due_local)); (byK.get(k) || byK.set(k, []).get(k)).push(r); });
+    const inWindow = new Set(days.map(dayKey));
+    const later = shown.filter(r => !inWindow.has(dayKey(D(r.due_local))));
+    $("#due-list").innerHTML = days.map(d => {
+      const rows = byK.get(dayKey(d)) || [];
+      return rows.length
+        ? `<div class="day-head">${esc(wd(d, "long"))}, ${esc(md(d))} <span>${rel(d)}</span>${plus(d)}</div>${rows.map(dueRow).join("")}`
+        : `<div class="day-head free">${esc(wd(d, "long"))}, ${esc(md(d))} <span class="nd">· nothing due</span>${plus(d)}</div>`;
+    }).join("") + later.map(dueRow).join("");
+  }
   $("#due-flags").innerHTML = flagsHTML(v);
   drawLoad(v, days, byDay);
 }
@@ -1139,7 +1492,7 @@ function formatPost(text) {
   return lines.map((ln, k) => {
     // escape, link URLs, then highlight dates only in the text between tags
     const html = linkify(ln).split(/(<[^>]+>[^<]*<\/a>)/).map(part =>
-      part.startsWith("<a ") ? part : part.replace(WHEN_RE, m => `<mark class="when">${m}</mark>`)).join("");
+      part.startsWith("<a ") ? part : part.replace(WHEN_RE, m => `<mark class="when" data-when="${m}" role="button" tabindex="0" title="Add to Due">${m}</mark>`)).join("");
     const cls = k === 0 && /^(hi|hello|dear|good (morning|afternoon|evening))\b/i.test(ln) ? "greet"
       : k === lines.length - 1 && ln.length < 40 ? "sign" : "";
     return `<p${cls ? ` class="${cls}"` : ""}>${html}</p>`;
@@ -1211,7 +1564,9 @@ function renderHealth(v) {
       <svg><use href="#i-warn"/></svg><div class="t">Some parts couldn't update from Blackboard, so they show older data</div>
       <div class="d">${errs.map(e => `${esc(e.course)}: ${esc(e.part)}${e.showing_data_from ? ` (showing data from ${esc(md(D(e.showing_data_from)))}, ${esc(hm(D(e.showing_data_from)))})` : ""}`).join(" · ")}. Press Refresh to try again.</div></div></div>` : "";
   const age = t => t ? `${md(D(t))} ${hm(D(t))}` : "never";
-  $("#foot").textContent = `${v.student}${v.term ? " · " + v.term : ""} · grades & announcements ${age(f.grades)} · course outlines ${age(f.outlines)} · class meetings ${age(f.calendar)}`;
+  const foot = $("#foot"), upd = D(f.grades || v.fetched);
+  foot.textContent = `Duely ${v.server?.version || ""} · Updated ${wd(upd, "short")} ${hm(upd)}`.replace("Duely  ·", "Duely ·");
+  foot.title = `Grades and announcements: ${age(f.grades)}\nCourse outlines: ${age(f.outlines)}\nClass meetings: ${age(f.calendar)}`;
 }
 
 /* ---- badges you can dismiss: opening a tab marks it seen ---- */
@@ -1729,12 +2084,18 @@ const OB_CLOSE_CARD = `<div class="ob-close">
     <li><i>2</i>Sign in with your fingerprint or phone.</li>
     <li><i>3</i>Chrome comes back with your tabs, and Duely with them.</li>
   </ol></div>`;
-const OB_STEPS = ["welcome", "connect", "classes", "done"];
+let OB_STEPS = ["welcome", "connect", "classes", "done"];
+// The alerts step only exists with the macOS menu bar app (it shows the notifications).
+function obSyncSteps() {
+  const want = OB.status?.menubar ? ["welcome", "connect", "classes", "alerts", "done"] : ["welcome", "connect", "classes", "done"];
+  if (want.join() !== OB_STEPS.join()) OB_STEPS = want;
+}
 const OB_ICON = `<svg class="ob-icon" viewBox="100 100 824 824" aria-hidden="true"><defs><clipPath id="ob-mark"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath></defs><rect x="100" y="100" width="824" height="824" rx="186" fill="#1846b8"/><g clip-path="url(#ob-mark)"><circle cx="384" cy="352" r="92" fill="#fff"/><path d="M100 700 L420 560 L640 470 L742 420 L760 520 L790 610 L924 640 V924 H100 Z" fill="#1baf7a"/><path d="M100 780 L330 700 L520 630 L560 690 L600 760 L924 790 V924 H100 Z" fill="#0b1630"/></g></svg>`;
 
 async function obOpen(step = 0) {
   OB.step = step; $("#onboard").hidden = false; document.body.style.overflow = "hidden";
   try { OB.status = await api("/api/setup"); } catch { OB.status = null; }
+  obSyncSteps();
   obRender();
   if (OB.status?.signin_stage) obWatch();
 }
@@ -1752,6 +2113,50 @@ function obWatch() {
     if (OB.step === 1) obRender();
   }, 1200);
 }
+// "Turn on alerts": the menu bar app shows macOS's own prompt right now (or opens Duely's
+// notification settings if it was turned off before); this page waits for the answer.
+let ALERTS_POLL = null;
+async function askAlerts(action) {
+  OB.alertsAsked = action === "ask"; OB.alertsErr = "";
+  try {
+    await api("/api/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+  } catch (e) { OB.alertsAsked = false; OB.alertsErr = e.body?.error || "Couldn't reach Duely's menu bar app."; }
+  if (!$("#onboard").hidden) obRender();
+  else if (action === "ask" && !OB.alertsErr) {
+    const t = $("#alerts-card .t"); if (t) t.innerHTML = `<b>Click Allow</b><div class="d" style="margin-top:2px">In the box at the top-right of your screen ↗</div>`;
+  }
+  clearInterval(ALERTS_POLL);
+  let tries = 0;
+  ALERTS_POLL = setInterval(async () => {
+    if (++tries > 180) { clearInterval(ALERTS_POLL); return; }        // 3 minutes
+    let st; try { st = await api("/api/setup"); } catch { return; }
+    if (st.notifications !== OB.status?.notifications || st.notifications === "granted") {
+      if (OB.status) OB.status.notifications = st.notifications;
+      if (st.notifications === "granted" || st.notifications === "denied") { OB.alertsAsked = false; }
+      if (st.notifications === "granted") { clearInterval(ALERTS_POLL); $("#alerts-card").hidden = true; }
+      if (!$("#onboard").hidden) obRender();
+    }
+  }, 1000);
+}
+
+// For people past onboarding: one quiet card until alerts are on (or "Not now").
+function showAlertsCard(v) {
+  const el = $("#alerts-card"), m = v?.menubar;
+  let dismissed = false; try { dismissed = localStorage.getItem("duely.alertsCard") === "no"; } catch {}
+  const want = m?.on && m.notifications && m.notifications !== "granted" && !dismissed;
+  el.hidden = !want;
+  if (!want) return;
+  const denied = m.notifications === "denied";
+  el.innerHTML = `<div class="wrap"><div class="alert"><svg><use href="#i-good"/></svg>
+    <div class="t"><b>Turn on alerts</b><div class="d" style="margin-top:2px">New grades, work due within 24 hours and announcements, right on your Mac.${denied ? " They're switched off in your Mac's settings." : ""}</div></div>
+    <button class="act primary" id="alerts-card-on">${denied ? "Open Settings" : "Turn on alerts"}</button>
+    <button class="act" id="alerts-card-no">Not now</button></div></div>`;
+}
+document.addEventListener("click", e => {
+  if (e.target.closest?.("#alerts-card-on")) askAlerts(VIEW?.menubar?.notifications === "denied" ? "settings" : "ask");
+  if (e.target.closest?.("#alerts-card-no")) { try { localStorage.setItem("duely.alertsCard", "no"); } catch {} $("#alerts-card").hidden = true; }
+});
+
 function obClose() { $("#onboard").hidden = true; document.body.style.overflow = ""; if (location.hash === "#/welcome") location.hash = "#/overview"; }
 async function obFinish(reload = true) {
   try { await api("/api/setup", { method: "POST", body: JSON.stringify({ finish: true }) }); } catch {}
@@ -1800,6 +2205,25 @@ function obRender() {
       <div class="ob-classes">${list.map(obClassRow).join("")}</div>
       <div class="ob-actions"><button class="btn primary" data-ob="save" ${OB.busy ? "disabled" : ""}>${OB.busy ? "Saving…" : "Continue"}</button><button class="ob-back" data-ob="back">Back</button></div>`;
     },
+    alerts: () => {
+      const n = s.notifications, on = n === "granted";
+      const note = (title, sub, msg) => `<div class="ob-note">${OB_ICON}<div><b>${title}</b><span class="ob-nsub">${sub}</span><span class="ob-nmsg">${msg}</span></div><time>now</time></div>`;
+      return `<h2 id="ob-title">Never miss a grade</h2>
+      <p class="ob-lead">Duely checks Blackboard every hour and tells you the moment something changes, with the answer right in the alert.</p>
+      <div class="ob-notes">
+        ${note("92/100 (92%) on Project 6", "Programming II · new grade", "Class grade now 93.4% A (was 92.8%).")}
+        ${note("Lab 9: due today at 11:59 PM", "Digital Design · due soon", "Not submitted yet · worth 25 points / 2.5% of your grade.")}
+        ${note("Exam moved to Friday", "Discrete Math · announcement", "The exam is now on Friday at 9 AM in the usual room.")}
+      </div>
+      ${on ? `<div class="ob-status ok">✓ Alerts are on. You'll see them like this.</div>`
+        : OB.alertsAsked && n !== "denied" ? `<div class="ob-point"><span class="ob-spin"></span><span>Click <b>Allow</b> in the box at the top-right of your screen</span><span class="arrow" aria-hidden="true">↗</span></div>`
+        : n === "denied" ? `<div class="ob-status err">Alerts are switched off for Duely in your Mac's settings.</div>
+            <ol class="ob-steps-fix"><li>Click <b>Open Settings</b> below.</li><li>Turn on <b>Allow notifications</b>.</li><li>Come back here; it updates by itself.</li></ol>`
+        : OB.alertsErr ? `<div class="ob-status err">${esc(OB.alertsErr)}</div>` : ""}
+      <div class="ob-actions">${on ? `<button class="btn primary" data-ob="next">Continue</button>`
+        : n === "denied" ? `<button class="btn primary" data-ob="alerts-settings">Open Settings</button><button class="ob-back" data-ob="next">Not now</button>`
+        : `<button class="btn primary" data-ob="alerts-ask" ${OB.alertsAsked ? "disabled" : ""}>Turn on alerts</button><button class="ob-back" data-ob="next">Not now</button>`}</div>`;
+    },
     done: () => `${OB_ICON}<h2 id="ob-title">You're all set</h2>
       <p class="ob-lead">Three things worth knowing:</p>
       <div class="ob-rows">
@@ -1807,6 +2231,8 @@ function obRender() {
         <div class="ob-row"><div class="ob-badge" style="background:var(--wif)">2</div><div><b>Try “What-if” on Grades</b><span>Change any score and watch your grade move. Nothing is saved.</span></div></div>
         <div class="ob-row"><div class="ob-badge" style="background:var(--c0)">3</div><div><b>It keeps itself current</b><span>Fresh from Blackboard when you open it, and Duely updates itself.</span></div></div>
       </div>
+      <div class="ob-maker">${LINKS().photo ? `<div class="ph"><img src="${esc(LINKS().photo)}" alt=""></div>` : ""}<div><b>Made by ${esc(LINKS().maker_full || LINKS().maker || "a student")}</b><span>Duely is free. Know someone who'd like it?</span></div></div>
+      <div class="ob-share"><button class="act" data-share><span aria-hidden="true">↗</span> Share with a friend</button>${LINKS().linkedin ? `<a class="act li" href="${esc(LINKS().linkedin)}" target="_blank" rel="noopener"><span class="in" aria-hidden="true">in</span> Connect on LinkedIn</a>` : ""}</div>
       <div class="ob-actions"><button class="btn primary" data-ob="finish">Open my dashboard</button></div>`,
   }[OB_STEPS[OB.step]];
   $("#ob-body").innerHTML = `<div class="ob-step">${body()}</div>`;
@@ -1870,6 +2296,8 @@ document.addEventListener("click", e => {
   else if (act === "signin") obSignIn();
   else if (act === "save") obSave();
   else if (act === "finish") obFinish();
+  else if (act === "alerts-ask") askAlerts("ask");
+  else if (act === "alerts-settings") askAlerts("settings");
   else if (act === "weights" && card) { const p = OB.picks[card.dataset.key]; p.open = !p.open; p.on = true; obRender(); }
 });
 document.addEventListener("input", e => {

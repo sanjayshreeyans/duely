@@ -22,6 +22,15 @@ GET  /api/hello?tab=ID, POST /api/bye   tab presence; with APP_AUTOQUIT=1 the se
                           a few seconds after the last dashboard tab closes (the Dock app)
 PUT  /api/done {key, done}  mark an item done yourself (key = course|item|due_local), or undo
 PUT  /api/ack {key}       dismiss one "New" tag (the page does this when you hover it)
+GET  /api/alerts?after=N  new alerts since id N, the due-within-24h count, signed-out state
+                          (for the macOS menu bar app, DUELY_MENUBAR=1)
+POST /api/check, /api/quit  menu bar app: check Blackboard now / stop the server. Both need
+                          the X-Duely header, which a web page can't send without CORS approval.
+GET  /api/menubar/wait    menu bar app (X-Duely): waits up to 25 s for a request from the page
+POST /api/menubar/state   menu bar app (X-Duely): {notifications: granted|denied|not_determined}
+POST /api/mine {action: add|update|delete, ...}  your own due items (my_items.py)
+POST /api/notifications {action: ask|settings}  the page asks the menu bar app to show macOS's
+                          permission prompt now, or to open Duely's notification settings
     GET  /api/sql?q=SELECT ...  read-only query on the history database (see grades_db.py)
 
 The Blackboard cookie is read from Chrome on each refresh and kept in memory only.
@@ -52,7 +61,41 @@ import dashboard_data as dd  # noqa: E402
 import grades_db as gdb  # noqa: E402
 import syllabus_audit as sa  # noqa: E402
 import health  # noqa: E402
+import alerts as al  # noqa: E402
+import my_items as mi  # noqa: E402
 import autoupdate  # noqa: E402
+
+MENUBAR = os.environ.get("DUELY_MENUBAR") == "1"   # run by the macOS menu bar app
+CHECK_EVERY_S = 3600       # menu bar app: check Blackboard hourly while the computer is awake
+
+
+MINE_LOCK = threading.Lock()
+
+
+def mine_file() -> Path:
+    """Your own due items live next to the grades history (grades_db.DB_PATH)."""
+    return gdb.DB_PATH.parent / "my_items.json"
+
+
+def with_mine(view: dict) -> dict:
+    """Add your own items to a view's due lists (see my_items.py)."""
+    with MINE_LOCK:
+        items = mi.load(mine_file())
+    return mi.merge(view, items, datetime.now().astimezone())
+
+
+def links() -> dict:
+    """Maker credit, LinkedIn, the share link and the review form (scripts/links.json)."""
+    try:
+        d = json.loads((HERE / "links.json").read_text())
+        return {k: v for k, v in d.items() if isinstance(v, str)}
+    except (OSError, ValueError):
+        return {}
+
+
+def alerts_file() -> Path:
+    return pu.app_home() / "alerts.json"
+
 
 AUTO: "autoupdate.AutoUpdater | None" = None   # set in main(); None while tests import this module
 def onboarded_file() -> Path:
@@ -66,7 +109,8 @@ def setup_status(state) -> dict:
     out = {"onboarded": onboarded_file().exists(), "configured": len(rules.get("courses", {})),
            "auth_mode": ug.auth_mode(), "signed_out": bool(state.auth.get("signed_out")),
            "have_data": state.raw is not None, "courses": [], "browser_open": browser_in_the_way(),
-           "signin_stage": signin_stage()}
+           "signin_stage": signin_stage(), "menubar": menubar_alive(),
+           "notifications": MB["notifications"]}
     if out["signin_stage"]:
         return out
     try:
@@ -320,6 +364,16 @@ class Presence:
 PRESENCE = Presence()
 
 
+ALERTS_LOCK = threading.Lock()
+# The page and the menu bar app talk through the server: the page queues a request, the app
+# (waiting on /api/menubar/wait) gets it at once and reports the permission back.
+MB = {"notifications": None, "seen": 0.0}
+MB_EVENTS: list[str] = []
+MB_COND = threading.Condition()
+
+
+def menubar_alive() -> bool:
+    return MENUBAR and time.time() - MB["seen"] < 60
 BG_FETCH = {"on": False}     # True while the full fetch after a sign-in runs in the background
 FETCH_STAGE = {"on": False}  # True while the first fetch after a sign-in runs
 VISIBLE_GRACE_S = 330      # a sign-in may take up to 5 minutes (browser_auth.VISIBLE_WAIT_S)
@@ -366,6 +420,45 @@ def full_fetch_after_sign_in(state) -> None:
         sys.stderr.write(f"  fetch after sign-in failed: {str(err)[:200]}\n")
     finally:
         BG_FETCH["on"] = False
+
+
+def check_now(state) -> None:
+    """One check of Blackboard (the menu bar app's hourly check, or "Check now"). A
+    signed-out session reconnects through the hidden background sign-in, as any fetch does."""
+    try:
+        state.refresh()                  # within COOLDOWN_S of the last fetch it reuses that
+    except (Exception, SystemExit) as err:  # noqa: BLE001
+        sys.stderr.write(f"  check failed: {str(err)[:200]}\n")
+
+
+def alerts_status(state, after: str) -> dict:
+    """For the menu bar app: alerts newer than `after`, the badge count, sign-in state."""
+    try:
+        after_id = int(after)
+    except ValueError:
+        after_id = 0
+    with ALERTS_LOCK:
+        st = al.load(alerts_file())
+    out = {"alerts": [a for a in st.get("queue", []) if a.get("id", 0) > after_id],
+           "recent": [a for a in st.get("queue", []) if a.get("kind") in ("grade", "announcement")][-3:][::-1],
+           "links": links(),
+           "upcoming": [],
+           "latest": int(st.get("seq", 0)), "checked": st.get("checked"),
+           "signed_out": bool(state.auth.get("signed_out")), "due_soon": 0,
+           "fetched": (state.raw or {}).get("fetched")}
+    if state.raw is not None and not state.raw.get("partial"):
+        try:
+            conn = gdb.connect()
+            try:
+                view = with_mine(dd.apply_done(dd.build_view(state.raw, state.rules()), gdb.get_done(conn)))
+            finally:
+                conn.close()
+            now = datetime.now().astimezone()
+            out["due_soon"] = al.due_soon_count(view, now)
+            out["upcoming"] = al.upcoming(view, now)          # the menu's "due in the next 3 days"
+        except Exception:  # noqa: BLE001
+            pass
+    return out
 
 
 def signin_stage() -> str | None:
@@ -465,11 +558,14 @@ class State:
         v["acks"] = gdb.get_acks(conn)
         v["done"] = gdb.get_done(conn)
         dd.apply_done(v, v["done"])
+        with_mine(v)
         bb = ug._LIVE
         v["auth"] = {**self.auth, "mode": ug.auth_mode(), "browser_open": browser_in_the_way() if self.auth.get("signed_out") else False, "session_expires":
                      datetime.fromtimestamp(bb.expires(), timezone.utc).isoformat()
                      if bb is not None and bb.expires() else None}
         v["server"] = server_info()
+        v["menubar"] = {"on": menubar_alive(), "notifications": MB["notifications"]}
+        v["links"] = links()
         v["partial"] = bool(self.raw.get("partial"))      # quick class list; full fetch running
         v["refreshing"] = BG_FETCH["on"]
         v["fetch_errors"] = self.raw.get("errors", [])   # what failed and is showing older data
@@ -540,6 +636,14 @@ class State:
         self.last_fetch = time.monotonic()
         conn = gdb.connect()
         gdb.record(conn, raw, dd.build_view(raw, self.rules()))
+        if MENUBAR:
+            try:   # what to tell the student about; never allowed to break a fetch
+                view = with_mine(dd.apply_done(dd.build_view(raw, self.rules()), gdb.get_done(conn)))
+                with ALERTS_LOCK:
+                    _new, st = al.compute(raw, view, al.load(alerts_file()), datetime.now().astimezone())
+                    al.save(alerts_file(), st)
+            except Exception as err:  # noqa: BLE001
+                sys.stderr.write(f"  alerts failed: {str(err)[:200]}\n")
         conn.close()
 
 
@@ -588,8 +692,22 @@ def make_handler(state: State, port: int):
                     self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
                 elif url.path == "/signed-in":
                     self._send(200, SIGNED_IN_PAGE.encode(), "text/html; charset=utf-8")
+                elif url.path == "/assets/maker.jpg" and (ASSETS / "maker.jpg").is_file():
+                    self._send(200, (ASSETS / "maker.jpg").read_bytes(), "image/jpeg")
                 elif url.path == "/assets/hero.png":
                     self._send(200, (ASSETS / "hero.png").read_bytes(), "image/png")
+                elif url.path == "/api/menubar/wait":
+                    if self.headers.get("X-Duely") != "1":
+                        return self._json(403, {"error": "menu bar app only"})
+                    MB["seen"] = time.time()
+                    with MB_COND:
+                        if not MB_EVENTS:
+                            MB_COND.wait(timeout=25)
+                        events, MB_EVENTS[:] = list(MB_EVENTS), []
+                    MB["seen"] = time.time()
+                    self._json(200, {"events": events})
+                elif url.path == "/api/alerts":
+                    self._json(200, alerts_status(state, urllib.parse.parse_qs(url.query).get("after", ["0"])[0]))
                 elif url.path == "/api/hello":
                     tab = urllib.parse.parse_qs(url.query).get("tab", [""])[0]
                     if TAB_ID.fullmatch(tab):
@@ -598,6 +716,7 @@ def make_handler(state: State, port: int):
                     # "Update available" when a release is out but not installed yet
                     up = AUTO.snapshot() if AUTO else {}
                     self._json(200, {"ok": True, "version": SERVER["version"], "latest": latest_version(),
+                                     "menubar": MENUBAR,
                                      "update": {k: up.get(k) for k in ("available", "latest", "notes", "waiting", "busy", "error")}
                                      if up.get("enabled") else None})
                 elif url.path == "/api/update":
@@ -639,6 +758,73 @@ def make_handler(state: State, port: int):
             if not self._guard():
                 return
             url = urllib.parse.urlparse(self.path)
+            if url.path == "/api/menubar/state":
+                if self.headers.get("X-Duely") != "1":
+                    return self._json(403, {"error": "menu bar app only"})
+                try:
+                    body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1024)) or b"{}")
+                except ValueError:
+                    body = {}
+                if body.get("notifications") in ("granted", "denied", "not_determined"):
+                    MB["notifications"] = body["notifications"]
+                MB["seen"] = time.time()
+                return self._json(200, {"ok": True})
+            if url.path == "/api/mine":
+                # Your own due items: {action: add|update|delete, id?, title, due, course, slot, note, done}
+                if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+                    return self._json(415, {"error": "send JSON"})
+                try:
+                    body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20_000)) or b"{}")
+                except ValueError:
+                    return self._json(400, {"error": "send JSON"})
+                action = body.get("action")
+                try:
+                    with MINE_LOCK:
+                        items = mi.load(mine_file())
+                        if action == "add":
+                            item = mi.add(items, body)
+                        elif action == "update":
+                            item = mi.update(items, str(body.get("id")), body)
+                        elif action == "delete":
+                            if not mi.delete(items, str(body.get("id"))):
+                                raise KeyError(body.get("id"))
+                            item = None
+                        else:
+                            return self._json(400, {"error": "action must be add, update or delete"})
+                        mi.save(mine_file(), items)
+                except ValueError as err:
+                    return self._json(400, {"error": str(err)})
+                except KeyError:
+                    return self._json(404, {"error": "That item is gone."})
+                return self._json(200, {"ok": True, "item": item})
+            if url.path == "/api/notifications":
+                # JSON only: a cross-site form can't send this without a CORS preflight.
+                if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+                    return self._json(415, {"error": "send JSON"})
+                try:
+                    body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1024)) or b"{}")
+                except ValueError:
+                    body = {}
+                action = body.get("action")
+                if action not in ("ask", "settings"):
+                    return self._json(400, {"error": "action must be ask or settings"})
+                if not menubar_alive():
+                    return self._json(409, {"error": "Duely's menu bar app isn't running. Open Duely from Applications."})
+                with MB_COND:
+                    MB_EVENTS.append(action)
+                    MB_COND.notify_all()
+                return self._json(200, {"ok": True})
+            if url.path in ("/api/check", "/api/quit"):
+                # Only the menu bar app sends X-Duely; a web page can't add it without a CORS
+                # preflight, which this server never approves.
+                if self.headers.get("X-Duely") != "1":
+                    return self._json(403, {"error": "menu bar app only"})
+                if url.path == "/api/quit":
+                    self._json(200, {"ok": True})
+                    threading.Thread(target=lambda: (time.sleep(0.3), self.server.shutdown()), daemon=True).start()
+                    return
+                threading.Thread(target=check_now, args=(state,), daemon=True).start()
+                return self._json(202, {"ok": True})
             if url.path == "/api/signin":
                 # Profile mode: open Duely's own browser window so the student can sign in.
                 # (Chrome mode signs in through the student's normal browser instead.)
@@ -906,6 +1092,20 @@ def main() -> None:
     AUTO = autoupdate.AutoUpdater(HERE.parent)       # the release folder (has UPDATE_FEED when installed)
     if AUTO.feed:
         threading.Thread(target=AUTO.loop, args=(threading.Event(),), daemon=True).start()
+
+    if MENUBAR:
+        def hourly() -> None:
+            """Check Blackboard when the last fetch is an hour old. Sleep pauses this loop,
+            so a Mac that was asleep checks once right after it wakes, not for every hour missed."""
+            while True:
+                try:
+                    last = datetime.fromisoformat(state.raw["fetched"]).timestamp() if state.raw and not state.raw.get("partial") else 0
+                except (KeyError, ValueError, TypeError):
+                    last = 0
+                if time.time() - last >= CHECK_EVERY_S and not signing_in():
+                    check_now(state)
+                time.sleep(60)
+        threading.Thread(target=hourly, daemon=True).start()
 
     if os.environ.get("APP_AUTOQUIT") == "1":       # started from the Dock app
         def watchdog() -> None:

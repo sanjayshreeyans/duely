@@ -11,7 +11,7 @@
 
 <p align="center">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-ready-1f6feb?style=flat-square">
-  <img alt="Windows" src="https://img.shields.io/badge/Windows-in%20testing-8957e5?style=flat-square">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-beta-8957e5?style=flat-square">
   <img alt="Blackboard Ultra" src="https://img.shields.io/badge/Blackboard-Ultra-2da44e?style=flat-square">
   <img alt="Free for students" src="https://img.shields.io/badge/students-free-f0883e?style=flat-square">
 </p>
@@ -20,9 +20,55 @@
   <img src="docs/media/1-overview.jpg" width="900" alt="Duely overview: five classes with their real weighted grades">
 </p>
 
+<p align="center">
+  <a href="https://github.com/sanjayshreeyans/duely/releases/latest/download/Duely.dmg"><b>⬇︎ Download for Mac</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/sanjayshreeyans/duely/releases/latest/download/DuelySetup.exe">Windows (beta)</a>
+</p>
+
 Blackboard shows you a grade per class, but only as good as the way each gradebook was set up,
 and your deadlines are scattered across five courses, the syllabus PDFs and the announcements.
-**Duely puts it all on one page**, worked out the way your syllabus actually says.
+**Duely puts it all on one page**, worked out the way your syllabus actually says, and **taps you
+on the shoulder** when a grade lands or something is due.
+
+## Install
+
+**Mac** (macOS 12 or later)
+1. Download **[Duely.dmg](https://github.com/sanjayshreeyans/duely/releases/latest/download/Duely.dmg)**, open it and drag **Duely** into **Applications**.
+2. Open Duely. The first time, macOS says it can't verify the app (Duely is free and not yet
+   notarized by Apple): open **System Settings → Privacy & Security** and click **Open Anyway**.
+   You only do this once.
+3. Sign in to Blackboard the way you always do, pick your classes, and turn on alerts.
+
+**Windows** (beta): download **[DuelySetup.exe](https://github.com/sanjayshreeyans/duely/releases/latest/download/DuelySetup.exe)**
+and double-click it. If Windows says it protected your PC, click **More info → Run anyway**.
+The dashboard works the same; menu bar alerts are Mac-only for now.
+
+## Lives in your menu bar
+
+<!-- SCREENSHOT: docs/media/9-menu-bar.png, the panel opened from the Duely icon -->
+
+Duely sits quietly next to your clock. Click it to see:
+
+- **The answer first:** "All caught up", or how many things are due in the next 24 hours.
+- **Everything due in the next 3 days,** each with its time and class. Click one and it opens
+  that assignment **in Blackboard**.
+- **Your latest grades and announcements.**
+
+It checks Blackboard **once an hour while your Mac is awake** and stays out of your way: no
+windows pop up, ever.
+
+## Alerts that answer the question
+
+You don't have to open anything to know what happened:
+
+| | |
+|---|---|
+| **92/100 (92%) on Project 6** <br> Programming II · new grade | Class grade now 93.4% A (was 92.8%). |
+| **Lab 9: due today at 11:59 PM** <br> Digital Design · due soon | Not submitted yet · worth 25 points / 2.5% of your grade. |
+| **Exam moved to Friday** <br> Discrete Math · announcement | The exam is now on Friday at 9 AM in the usual room. |
+
+Click an alert to open that item in Blackboard.
 
 ## A look inside
 
@@ -74,6 +120,7 @@ and your deadlines are scattered across five courses, the syllabus PDFs and the 
   grade move. Nothing is saved or sent anywhere.
 - **One inbox.** Announcements and grader feedback from every course, newest first.
 - **Hold to mark done** for work Blackboard can't confirm yet.
+- **Alerts** for new grades, work due within 24 hours and new announcements (Mac).
 
 ## Private by design
 
@@ -90,6 +137,8 @@ flowchart LR
   Duely never sees or stores your password. Your university's "stay signed in" lasts about
   3 months; after that you click **Log in** once.
 - It **only reads**. It never submits, changes or posts anything.
+- It is polite to Blackboard: about 50 small requests per check, at most 4 at a time, and it
+  backs off when Blackboard asks it to.
 
 ## Updates
 
@@ -102,7 +151,15 @@ Duely updates itself from this repository's releases, quietly and safely:
 ## Status
 
 Early beta, built and tested at the University of Arkansas (`learn.uark.edu`, Blackboard
-Ultra). macOS works; Windows is in testing.
+Ultra). The Mac app is ready; Windows is in beta.
+
+## Like it? Pass it on
+
+Duely is free and made by a student. The best thank-you is telling a friend:
+use **Share** in the menu bar (Messages, AirDrop, …), or send them this page.
+
+Made by [@sanjayshreeyans](https://github.com/sanjayshreeyans) ·
+[Connect on LinkedIn](https://www.linkedin.com/in/sanjay-shreeyans-javangula/)
 
 ## Not affiliated
 
