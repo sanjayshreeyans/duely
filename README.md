@@ -99,8 +99,18 @@ Click an alert to open that item in Blackboard.
       <p align="center"><b>Every deadline on one calendar</b></p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/media/7-announcements.png" alt="Every announcement from every course in one inbox">
-      <p align="center"><b>Every announcement in one inbox</b></p>
+      <img src="docs/media/7-announcements.png" alt="Every announcement in one inbox; click a date to add it to your due list">
+      <p align="center"><b>Every announcement in one inbox. Click a date to add it</b></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/media/10-add-your-own.png" alt="Add your own due items with the + on any day">
+      <p align="center"><b>Add your own: a + on every day</b></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/media/11-alerts.png" alt="Alerts for new grades, deadlines and announcements">
+      <p align="center"><b>Alerts that answer the question</b></p>
     </td>
   </tr>
 </table>
@@ -120,6 +130,8 @@ Click an alert to open that item in Blackboard.
   grade move. Nothing is saved or sent anywhere.
 - **One inbox.** Announcements and grader feedback from every course, newest first.
 - **Hold to mark done** for work Blackboard can't confirm yet.
+- **Add your own.** A lab report on paper, a study session, a club deadline: the + on any day, or
+  click a date in an announcement. They show up everywhere Blackboard's work does.
 - **Alerts** for new grades, work due within 24 hours and new announcements (Mac).
 
 ## Private by design
