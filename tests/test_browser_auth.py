@@ -508,21 +508,54 @@ class _Proc:
 
 
 def test_human_sign_in_closes_the_window_once_blackboard_opens(monkeypatch, tmp_path):
-    monkeypatch.setattr(ba.sys, "platform", "darwin")
-    proc, launched, t = _Proc(), [], [0.0]
-    monkeypatch.setattr(ba, "_launch", lambda cmd, visible: launched.append(cmd) or proc)
+    proc, t = _Proc(), [0.0]
+    monkeypatch.setattr(ba, "_start_plain_browser", lambda exe, profile: ba._Window(proc=proc))
     visits = iter([False, False, True])
     monkeypatch.setattr(ba, "reached_blackboard", lambda profile, since: next(visits))
+    monkeypatch.setattr(ba.sys, "platform", "linux")
     ok = ba.human_sign_in("/x/chrome", tmp_path, timeout=60, clock=lambda: t[0],
                           sleep=lambda s: t.__setitem__(0, t[0] + s))
     assert ok and proc.terminated, "closed for the student after Blackboard opened"
-    assert not any("remote-debugging" in a for a in launched[0]), "no DevTools while a person signs in"
 
 
 def test_human_sign_in_window_closed_early_is_not_a_sign_in(monkeypatch, tmp_path):
     proc, t = _Proc(), [0.0]
-    monkeypatch.setattr(ba, "_launch", lambda cmd, visible: proc)
+    monkeypatch.setattr(ba, "_start_plain_browser", lambda exe, profile: ba._Window(proc=proc))
     monkeypatch.setattr(ba, "reached_blackboard", lambda profile, since: False)
     def sleep(s):
         t[0] += s; proc.alive = False            # the student closes the window
     assert ba.human_sign_in("/x/chrome", tmp_path, timeout=60, clock=lambda: t[0], sleep=sleep) is False
+
+
+def test_mac_sign_in_window_is_its_own_app_not_a_child(monkeypatch, tmp_path):
+    """Regression 2026-11-28: as Duely's child, Chrome's updater triggered macOS "App
+    Management" for Duely and Touch ID / passkeys failed. It must go through `open`."""
+    monkeypatch.setattr(ba.sys, "platform", "darwin")
+    ran = []
+    monkeypatch.setattr(ba.subprocess, "run", lambda cmd, **k: ran.append(cmd))
+    monkeypatch.setattr(ba, "_launch", lambda *a, **k: pytest.fail("started as a child process"))
+    monkeypatch.setattr(ba, "profile_browser_pid", lambda profile: 4242)
+    exe = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    win = ba._start_plain_browser(exe, tmp_path / "p")
+    assert win.pid == 4242 and win.proc is None
+    cmd = ran[0]
+    assert cmd[:4] == ["open", "-n", "-a", "/Applications/Google Chrome.app"] and cmd[4] == "--args"
+    assert f"--user-data-dir={tmp_path / 'p'}" in cmd
+    assert not any("remote-debugging" in a for a in cmd), "no DevTools while a person signs in"
+
+
+def test_windows_sign_in_window_is_a_normal_process(monkeypatch, tmp_path):
+    monkeypatch.setattr(ba.sys, "platform", "win32")
+    proc = _Proc()
+    monkeypatch.setattr(ba, "_launch", lambda cmd, visible: proc)
+    win = ba._start_plain_browser(r"C:\x\msedge.exe", tmp_path / "p")
+    assert win.proc is proc
+
+
+def test_profile_browser_pid_finds_the_main_process_only(monkeypatch, tmp_path):
+    prof = tmp_path / "browser profile"
+    ps = (f"  10 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome --user-data-dir=/other\n"
+          f"  11 /x/Helper --type=renderer --user-data-dir={prof}\n"
+          f"  12 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome --user-data-dir={prof} --app=x\n")
+    monkeypatch.setattr(ba.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": ps})())
+    assert ba.profile_browser_pid(prof) == 12

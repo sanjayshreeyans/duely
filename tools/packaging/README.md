@@ -25,7 +25,7 @@ Change it in both places at once. uv installs that Python the first time if it i
 <home>/current.txt     one line, "<v>": the version run.py starts
 <home>/previous.txt    one line: the version `updater.py rollback` goes back to
 <home>/run.py          stable entry point, copied from the release's scripts/run.py
-<home>/bin/            Windows only: uv.exe, Duely.cmd, Duely.vbs
+<home>/bin/            Windows only: uv.exe, Duely.cmd, Duely.exe
 <home>/weights.txt     optional: path to uark_weights.json
 ```
 
@@ -47,8 +47,11 @@ signature. To give it to someone else, sign and notarize it with a Developer ID.
 ## Windows: `windows/`
 
 - `Duely.cmd`: the launcher (steps 1 to 5 above).
-- `Duely.vbs`: starts `Duely.cmd` with no console window. The Start Menu shortcut
-  points at `wscript.exe "<home>\bin\Duely.vbs"`.
+- `Duely.exe`: a native Windows app (GUI, so no console window, with the Duely icon) that
+  starts `Duely.cmd` hidden and exits. Source `duely_launcher.c`; built for x64 and arm64 by
+  `build_exe.sh VERSION [OUT]`, which cross-compiles with Zig 0.14 through uvx (works on a
+  Mac). The icon goes in through a `.res` written by `make_res.py`, because Zig's resource
+  compiler does not link on recent macOS. The Start Menu and Desktop shortcuts point at it.
 - `install.ps1`: checks uv.exe against its checksum, installs the release on the first
   run, copies the launchers to `<home>\bin`, and creates the Start Menu shortcut. It needs
   no admin rights.
@@ -92,8 +95,8 @@ The zip must not contain symlinks, absolute paths, `..`, backslashes or `:` in e
 
 ## Not tested
 
-None of this has run on Windows. The untested parts are `Duely.cmd`, `Duely.vbs`,
+None of this has run on Windows. The untested parts are `Duely.exe`, `Duely.cmd`,
 `install.ps1`, the shortcut, the `msvcrt` lock, the `GetProcessMemoryInfo` call,
 `tasklist`, the `os.replace` retry loop, and `/api/restart` through `os.execv` (Windows
 emulates `execv`: it starts a new process and the old one exits). The macOS `.app` has
-also not been built or launched. Only the Python parts are covered by `tests/test_portable.py`.
+been built and runs daily on the publisher's Mac. Only the Python parts are covered by `tests/test_portable.py`.

@@ -31,8 +31,13 @@ if ($actual -ne $UvSha256.Trim().ToLowerInvariant()) {
 }
 
 # 2. The release folder must look like a release.
-foreach ($f in @("VERSION", "scripts\run.py", "scripts\dashboard_server.py")) {
+foreach ($f in @("VERSION", "scripts\run.py")) {
   if (-not (Test-Path -LiteralPath (Join-Path $Release $f) -PathType Leaf)) { throw "Release folder is missing $f" }
+}
+# compiled releases ship dashboard_server.pyc instead of .py
+if (-not ((Test-Path -LiteralPath (Join-Path $Release "scripts\dashboard_server.py")) -or
+          (Test-Path -LiteralPath (Join-Path $Release "scripts\dashboard_server.pyc")))) {
+  throw "Release folder is missing scripts\dashboard_server.py(c)"
 }
 $Version = (Get-Content -LiteralPath (Join-Path $Release "VERSION") -Raw).Trim()
 if ($Version -notmatch '^\d{1,9}(\.\d{1,9}){0,3}$') { throw "Bad VERSION: $Version" }
@@ -46,7 +51,11 @@ function Write-Atomic([string] $Path, [string] $Text) {
 }
 
 Copy-Item -LiteralPath $UvExe -Destination (Join-Path $Bin "uv.exe") -Force
-Copy-Item -LiteralPath (Join-Path $Here "Duely.cmd"), (Join-Path $Here "Duely.vbs") -Destination $Bin -Force
+Copy-Item -LiteralPath (Join-Path $Here "Duely.cmd") -Destination $Bin -Force
+# Duely.exe: the native launcher (no console window). ARM PCs get the arm64 build.
+$exeName = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64" -and (Test-Path -LiteralPath (Join-Path $Here "Duely-arm64.exe"))) { "Duely-arm64.exe" } else { "Duely.exe" }
+$Exe = Join-Path $Bin "Duely.exe"
+Copy-Item -LiteralPath (Join-Path $Here $exeName) -Destination $Exe -Force
 
 # 3. First install only: lay the release out like updater.py does.
 if (-not (Test-Path -LiteralPath (Join-Path $GbHome "current.txt"))) {
@@ -73,14 +82,14 @@ if ($Weights) {
   Write-Atomic (Join-Path $GbHome "weights.txt") ((Resolve-Path -LiteralPath $Weights).Path + "`n")
 }
 
-# 4. Start Menu shortcut: wscript runs the .vbs, which starts Duely.cmd with no console.
-$programs = [Environment]::GetFolderPath("Programs")
-$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $programs "Duely.lnk"))
-$lnk.TargetPath = Join-Path $env:WINDIR "System32\wscript.exe"
-$lnk.Arguments = '"' + (Join-Path $Bin "Duely.vbs") + '"'
-$lnk.WorkingDirectory = $GbHome
-$icon = Join-Path $GbHome "versions\$Version\assets\app_icon.ico"
-if (Test-Path -LiteralPath $icon) { $lnk.IconLocation = $icon }
-$lnk.Description = "Duely: your grades, weighted by the syllabus"
-$lnk.Save()
-Write-Host "Start Menu shortcut: $(Join-Path $programs 'Duely.lnk')"
+# 4. Start Menu and Desktop shortcuts to Duely.exe (its icon is built in).
+$shell = New-Object -ComObject WScript.Shell
+foreach ($dir in @([Environment]::GetFolderPath("Programs"), [Environment]::GetFolderPath("Desktop"))) {
+  $lnk = $shell.CreateShortcut((Join-Path $dir "Duely.lnk"))
+  $lnk.TargetPath = $Exe
+  $lnk.WorkingDirectory = $GbHome
+  $lnk.IconLocation = "$Exe,0"
+  $lnk.Description = "Duely: your real grades and everything due"
+  $lnk.Save()
+  Write-Host "Shortcut: $(Join-Path $dir 'Duely.lnk')"
+}

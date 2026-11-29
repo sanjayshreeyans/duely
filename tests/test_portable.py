@@ -419,3 +419,27 @@ def test_run_py_falls_back_to_previous_and_explains_missing_install(tmp_path, ke
     (empty / "run.py").write_text((SCRIPTS / "run.py").read_text())
     p, _ = run_entry(empty, tmp_path)
     assert p.returncode != 0 and "not installed" in p.stderr
+
+
+# ---------------------------------------------------------------- first-run setup
+def test_setup_finds_classes_and_makes_valid_rules():
+    import dashboard_data as dd
+    raw = {"courses": [
+        {"name": "BIOL 10103-001 - PRINCIPLES OF BIOLOGY", "items": [{"category": "Exams"}, {"category": "Labs"}, {"category": "Labs"}]},
+        {"name": "MERGED_BIOL 10103 - PRINCIPLES OF BIOLOGY", "items": []},
+        {"name": "HIST 2003-H01 - HISTORY OF THE AMERICAN PEOPLE II", "items": [{"category": None}]},
+        {"name": "Advising Hub", "items": [{"category": "x"}]},
+    ]}
+    got = dd.suggest_courses(raw, {"courses": {"HIST 2003": {}}})
+    assert [c["key"] for c in got] == ["BIOL 10103", "HIST 2003"], "no code, no class; a configured key is reused"
+    biol, hist = got
+    assert biol["label"] == "Principles of Biology" and not biol["configured"]
+    assert biol["categories"][0] == {"name": "Labs", "count": 2}
+    assert hist["configured"] and hist["label"] == "History of the American People II"
+    rules = dd.apply_setup({"courses": {"HIST 2003": {"label": "US History", "bonus": ["extra"]}}}, [
+        {"key": "BIOL 10103", "label": "Biology", "categories": [{"name": "Exams", "weight": 60}, {"name": "Labs", "weight": 40}]},
+        {"key": "HIST 2003", "label": "History"},
+    ])
+    assert dd.check_rules(rules) == []
+    assert rules["courses"]["HIST 2003"]["bonus"] == ["extra"], "existing rules are kept"
+    assert rules["courses"]["BIOL 10103"]["categories"][1] == {"name": "Labs", "weight": 40.0, "category": ["Labs"]}

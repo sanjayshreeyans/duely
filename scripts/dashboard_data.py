@@ -179,6 +179,77 @@ def load_rules(path: Path | None) -> dict:
     return {"courses": {}}
 
 
+# ---------------------------------------------------------------- first-run setup
+_COURSE_CODE = __import__("re").compile(r"^\s*([A-Z]{2,5})\s?(\d{3,5}[A-Z0-9]{0,2})\b")
+_ROMAN = {"Ii", "Iii", "Iv", "Vi", "Vii", "Viii"}
+_SMALL = {"And", "Of", "To", "In", "For", "The", "A", "On"}
+
+
+def course_code(name: str) -> str | None:
+    """'BIOL 10103-001 - PRINCIPLES OF BIOLOGY' -> 'BIOL 10103' (None if no code)."""
+    m = _COURSE_CODE.match(name or "")
+    return f"{m[1]} {m[2]}" if m else None
+
+
+def course_title(name: str) -> str:
+    """'BIOL 10103-001 - PRINCIPLES OF BIOLOGY II' -> 'Principles of Biology II'."""
+    title = name.split(" - ", 1)[1] if " - " in name else name
+    words = []
+    for i, w in enumerate(title.split(" (")[0].split()):
+        t = w.capitalize()
+        if t in _ROMAN:
+            t = w.upper()
+        elif i and t in _SMALL:
+            t = w.lower()
+        words.append(t)
+    return " ".join(words) or name
+
+
+def suggest_courses(raw: dict, rules: dict) -> list[dict]:
+    """Classes found on Blackboard, for the setup screen: one per course code (a merged
+    section counts once, the one with the most items), with the categories Blackboard uses."""
+    best: dict[str, dict] = {}
+    for c in raw.get("courses", []):
+        code = course_code(c.get("name", ""))
+        if not code or not c.get("items"):
+            continue
+        if code not in best or len(c["items"]) > len(best[code]["items"]):
+            best[code] = c
+    out = []
+    for code, c in best.items():
+        counts: dict[str, int] = {}
+        for i in c["items"]:
+            cat = i.get("category") or "Uncategorised"
+            counts[cat] = counts.get(cat, 0) + 1
+        # "set up" exactly the way build_view matches a rule to a course: key inside the name
+        done = next((k for k in rules.get("courses", {}) if k.lower() in c["name"].lower()), None)
+        out.append({"key": done or code, "label": course_title(c["name"]), "name": c["name"].split(" (")[0],
+                    "items": len(c["items"]), "configured": done is not None,
+                    "categories": [{"name": n, "count": k} for n, k in sorted(counts.items(), key=lambda x: -x[1])]})
+    return sorted(out, key=lambda x: x["key"])
+
+
+def apply_setup(rules: dict, picks: list[dict]) -> dict:
+    """Merge setup choices into the rules. Each pick: {key, label, categories?: [{name, weight}]}.
+    No categories (or all weights 0) = count points, which works with no syllabus at hand.
+    A class already set up keeps its rules unless new weights are given."""
+    out = json.loads(json.dumps(rules or {}))
+    out.setdefault("courses", {})
+    for p in picks:
+        key = str(p.get("key", "")).strip()
+        if not key:
+            continue
+        rule = out["courses"].get(key, {})
+        if p.get("label"):
+            rule["label"] = str(p["label"]).strip()[:60]
+        cats = [c for c in (p.get("categories") or []) if isinstance(c.get("weight"), (int, float)) and c["weight"] > 0]
+        if cats:
+            rule["categories"] = [{"name": str(c["name"])[:80], "weight": float(c["weight"]), "category": [str(c["name"])]}
+                                  for c in cats]
+        out["courses"][key] = rule
+    return out
+
+
 def check_rules(rules: dict) -> list[str]:
     """Problems with a weights file, as plain sentences. Empty list means valid."""
     errs = []

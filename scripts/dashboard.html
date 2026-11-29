@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Duely</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='100 100 824 824'%3E%3CclipPath id='c'%3E%3Crect x='100' y='100' width='824' height='824' rx='186'/%3E%3C/clipPath%3E%3Crect x='100' y='100' width='824' height='824' rx='186' fill='%231846b8'/%3E%3Cg clip-path='url(%23c)'%3E%3Ccircle cx='384' cy='352' r='92' fill='%23fff'/%3E%3Cpath d='M100 700 L420 560 L640 470 L742 420 L760 520 L790 610 L924 640 V924 H100 Z' fill='%231baf7a'/%3E%3Cpath d='M100 780 L330 700 L520 630 L560 690 L600 760 L924 790 V924 H100 Z' fill='%230b1630'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -81,8 +82,8 @@ svg.i { width: 18px; height: 18px; flex: none; }
        padding-top: env(safe-area-inset-top, 0px); border-bottom: 1px solid var(--hair); }
 .nav .wrap { display: flex; align-items: center; gap: 20px; height: 72px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 21px; letter-spacing: -.03em; }
-.brand-mark { width: 34px; height: 34px; border-radius: 10px; background: var(--blue); color: var(--blue-ink); display: grid; place-items: center; }
-.brand-mark svg { width: 20px; height: 20px; }
+.brand-mark { width: 34px; height: 34px; display: block; flex: none; }
+.brand-mark svg { width: 34px; height: 34px; display: block; filter: drop-shadow(0 1px 2px rgb(11 22 48 / .18)); }
 .tabs { display: flex; gap: 4px; margin-inline: auto; background: var(--sunken); padding: 4px; border-radius: 999px; }
 .tab { padding: 9px 18px; border-radius: 999px; font-weight: 600; font-size: 15px; color: var(--ink-2); white-space: nowrap; display: flex; align-items: center; gap: 7px; }
 .tab:hover { color: var(--ink); }
@@ -492,6 +493,63 @@ footer code { font-size: 13px; }
   .strip { padding: 0 12px 16px; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* ---------- onboarding (first run, or "Welcome tour" in the footer) ---------- */
+#onboard { position: fixed; inset: 0; z-index: 80; background: var(--page); overflow-y: auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 28px) 16px calc(env(safe-area-inset-bottom, 0px) + 28px);
+  display: grid; place-items: center; }
+#onboard::before { content: ""; position: fixed; inset: 0; pointer-events: none;
+  background: radial-gradient(70% 45% at 50% 0%, rgb(24 70 184 / .09), rgb(24 70 184 / 0) 70%); }
+.ob-card { position: relative; width: min(620px, 100%); background: var(--surface); border-radius: 28px; box-shadow: var(--shadow);
+  padding: 34px clamp(22px, 5vw, 44px) 30px; }
+.ob-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; }
+.ob-steps { display: flex; gap: 6px; }
+.ob-steps i { width: 26px; height: 6px; border-radius: 999px; background: var(--sunken); transition: background .3s, width .3s; }
+.ob-steps i.on { background: var(--blue); width: 40px; }
+.ob-skip { background: none; border: 0; color: var(--muted); font-weight: 600; font-size: 14px; padding: 6px; }
+.ob-skip:hover { color: var(--ink); }
+.ob-step { animation: obIn .45s cubic-bezier(.2,.8,.2,1); }
+@keyframes obIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ob-step { animation: none; } .ob-steps i { transition: none; } }
+.ob-icon { width: 84px; height: 84px; display: block; margin-bottom: 20px; filter: drop-shadow(0 10px 18px rgb(24 70 184 / .28)); }
+.ob-step h2 { font-size: clamp(28px, 5vw, 36px); line-height: 1.08; letter-spacing: -.035em; margin: 0 0 10px; font-weight: 800; }
+.ob-lead { color: var(--ink-2); font-size: 17px; margin: 0 0 24px; }
+.ob-rows { display: grid; gap: 12px; margin: 0 0 28px; }
+.ob-row { display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start; padding: 14px; border-radius: 16px; background: var(--surface-2); }
+.ob-row b { display: block; font-size: 15.5px; }
+.ob-row span { color: var(--ink-2); font-size: 14.5px; }
+.ob-badge { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 17px; }
+.ob-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ob-actions .btn { min-width: 150px; }
+.ob-back { background: none; border: 0; color: var(--ink-2); font-weight: 700; padding: 10px 6px; }
+.ob-tips { display: grid; gap: 10px; margin: 0 0 24px; padding: 0; list-style: none; }
+.ob-tips li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; font-size: 14.5px; color: var(--ink-2); }
+.ob-tips li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--blue); margin: 8px 0 0 6px; }
+.ob-tips b { color: var(--ink); }
+.ob-status { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; margin: 0 0 22px; font-weight: 600; }
+.ob-status.wait { background: var(--blue-tint); color: var(--blue-text); }
+.ob-status.ok { background: var(--good-tint); color: var(--good); }
+.ob-status.err { background: var(--bad-tint); color: var(--bad); }
+.ob-spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: obSpin .8s linear infinite; flex: none; }
+@keyframes obSpin { to { transform: rotate(360deg); } }
+.ob-classes { display: grid; gap: 10px; margin: 0 0 24px; }
+.ob-class { border: 1px solid var(--hair); border-radius: 16px; padding: 12px 14px; background: var(--surface); }
+.ob-class.off { opacity: .55; }
+.ob-class-head { display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: center; }
+.ob-class-head input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--blue); }
+.ob-name { border: 0; background: transparent; font: inherit; font-weight: 700; font-size: 15.5px; color: var(--ink); width: 100%; padding: 4px 6px; border-radius: 8px; }
+.ob-name:focus { outline: 2px solid var(--blue); background: var(--surface-2); }
+.ob-code { color: var(--muted); font-size: 13px; padding-left: 6px; }
+.ob-wbtn { background: var(--sunken); border: 0; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.ob-wbtn.set { background: var(--good-tint); color: var(--good); }
+.ob-weights { margin: 12px 0 2px 34px; display: grid; gap: 8px; }
+.ob-wrow { display: grid; grid-template-columns: 1fr 92px; gap: 10px; align-items: center; font-size: 14.5px; }
+.ob-wrow small { color: var(--muted); }
+.ob-wrow label { display: flex; align-items: center; gap: 6px; background: var(--surface-2); border-radius: 10px; padding: 0 10px; }
+.ob-wrow input { width: 100%; border: 0; background: transparent; font: inherit; font-weight: 700; padding: 8px 0; text-align: right; color: var(--ink); }
+.ob-total { font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.ob-total.good { color: var(--good); } .ob-total.bad { color: var(--bad); }
+.ob-hint { font-size: 13.5px; color: var(--muted); margin: -12px 0 20px; }
+@media (max-width: 520px) { .ob-weights { margin-left: 0; } .ob-actions .btn { flex: 1; } }
 </style>
 </head>
 <body>
@@ -506,7 +564,7 @@ footer code { font-size: 13px; }
 <nav class="nav">
   <div class="wrap">
     <a class="brand" href="#/overview" aria-label="Duely overview">
-      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="100 100 824 824"><defs><clipPath id="duely-mark"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath></defs><rect x="100" y="100" width="824" height="824" rx="186" fill="#1846b8"/><g clip-path="url(#duely-mark)"><circle cx="384" cy="352" r="92" fill="#fff"/><path d="M100 700 L420 560 L640 470 L742 420 L760 520 L790 610 L924 640 V924 H100 Z" fill="#1baf7a"/><path d="M100 780 L330 700 L520 630 L560 690 L600 760 L924 790 V924 H100 Z" fill="#0b1630"/></g></svg></span>
       Duely
     </a>
     <div class="tabs" role="navigation" aria-label="Pages">
@@ -628,7 +686,12 @@ footer code { font-size: 13px; }
   </div>
 </section>
 
-<footer><div class="wrap"><span id="foot"></span><span>Agents: <code>GET /api/data</code> · <code>POST /api/refresh</code> · <code>PUT /api/weights</code></span></div></footer>
+<div id="onboard" hidden role="dialog" aria-modal="true" aria-labelledby="ob-title"><div class="ob-card">
+  <div class="ob-top"><div class="ob-steps" id="ob-steps"></div><button class="ob-skip" id="ob-skip">Skip for now</button></div>
+  <div id="ob-body"></div>
+</div></div>
+
+<footer><div class="wrap"><span id="foot"></span><span><a href="#" id="welcome-link">Welcome tour</a> · Agents: <code>GET /api/data</code> · <code>POST /api/refresh</code> · <code>PUT /api/weights</code></span></div></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -1637,11 +1700,151 @@ document.addEventListener("click", async e => {
   addEventListener("pageshow", e => { if (e.persisted) { hello(); timer = setInterval(hello, 5000); } });
 })();
 
+/* ---------- onboarding: welcome → connect Blackboard → your classes → done ----------
+   Shows by itself on a true first run (never finished, no classes set up), and any time
+   from "Welcome tour" in the footer or #/welcome. */
+const OB = { step: 0, status: null, picks: {}, busy: false };
+const OB_STEPS = ["welcome", "connect", "classes", "done"];
+const OB_ICON = `<svg class="ob-icon" viewBox="100 100 824 824" aria-hidden="true"><defs><clipPath id="ob-mark"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath></defs><rect x="100" y="100" width="824" height="824" rx="186" fill="#1846b8"/><g clip-path="url(#ob-mark)"><circle cx="384" cy="352" r="92" fill="#fff"/><path d="M100 700 L420 560 L640 470 L742 420 L760 520 L790 610 L924 640 V924 H100 Z" fill="#1baf7a"/><path d="M100 780 L330 700 L520 630 L560 690 L600 760 L924 790 V924 H100 Z" fill="#0b1630"/></g></svg>`;
+
+async function obOpen(step = 0) {
+  OB.step = step; $("#onboard").hidden = false; document.body.style.overflow = "hidden";
+  try { OB.status = await api("/api/setup"); } catch { OB.status = null; }
+  obRender();
+}
+function obClose() { $("#onboard").hidden = true; document.body.style.overflow = ""; if (location.hash === "#/welcome") location.hash = "#/overview"; }
+async function obFinish(reload = true) {
+  try { await api("/api/setup", { method: "POST", body: JSON.stringify({ finish: true }) }); } catch {}
+  obClose();
+  if (reload) { try { render(await api("/api/data")); } catch {} }
+}
+function obGo(n) { OB.step = Math.max(0, Math.min(OB_STEPS.length - 1, n)); obRender(); $("#onboard").scrollTop = 0; }
+
+function obRender() {
+  $("#ob-steps").innerHTML = OB_STEPS.map((_, i) => `<i class="${i <= OB.step ? "on" : ""}"></i>`).join("");
+  $("#ob-skip").hidden = OB.step === OB_STEPS.length - 1;
+  const s = OB.status || {}, connected = s.have_data && !s.signed_out;
+  const body = {
+    welcome: () => `${OB_ICON}<h2 id="ob-title">Welcome to Duely</h2>
+      <p class="ob-lead">Your real grades and everything due, on one page.</p>
+      <div class="ob-rows">
+        <div class="ob-row"><div class="ob-badge" style="background:var(--c0)">%</div><div><b>Your real grade</b><span>Weighted the way each syllabus says, extra credit included.</span></div></div>
+        <div class="ob-row"><div class="ob-badge" style="background:var(--c2)">✓</div><div><b>Nothing slips</b><span>Every deadline in one place, even the ones only in the syllabus.</span></div></div>
+        <div class="ob-row"><div class="ob-badge" style="background:var(--c1)">●</div><div><b>Private</b><span>Runs only on this computer. No account, no tracking, read-only.</span></div></div>
+      </div>
+      <div class="ob-actions"><button class="btn primary" data-ob="next">Get started</button></div>`,
+    connect: () => `<h2 id="ob-title">Connect Blackboard</h2>
+      <p class="ob-lead">${s.auth_mode === "profile" ? "A small Chrome window opens on your university's sign-in page. Sign in like you always do; it closes by itself." : "Duely uses your Blackboard sign-in from Chrome. Sign in at learn.uark.edu in Chrome, then come back."}</p>
+      ${connected ? `<div class="ob-status ok">✓ Connected to Blackboard</div>`
+        : OB.busy ? `<div class="ob-status wait"><span class="ob-spin"></span>Waiting for you to sign in in the other window…</div>`
+        : OB.err ? `<div class="ob-status err">${esc(OB.err)}</div>` : ""}
+      <ul class="ob-tips">
+        <li><span>When Microsoft asks <b>“Stay signed in?”</b>, choose <b>Yes</b>. Duely then reconnects by itself for about 3 months.</span></li>
+        <li><span>Passkey on your phone? Scan the QR code. If it hangs, choose <b>“Other ways to sign in”</b>: your password, then your usual MFA step (an Authenticator approval or a code).</span></li>
+      </ul>
+      <div class="ob-actions">${connected ? `<button class="btn primary" data-ob="next">Continue</button>`
+        : `<button class="btn primary" data-ob="signin" ${OB.busy ? "disabled" : ""}>${s.auth_mode === "profile" ? "Open sign-in window" : "Check again"}</button>`}
+        <button class="ob-back" data-ob="back">Back</button></div>`,
+    classes: () => {
+      const list = s.courses || [];
+      if (!list.length) return `<h2 id="ob-title">Your classes</h2><p class="ob-lead">${connected ? "Duely didn't find any classes with grades yet." : "Connect Blackboard first, then your classes show up here."}</p>
+        <div class="ob-actions"><button class="btn primary" data-ob="${connected ? "next" : "back"}">${connected ? "Continue" : "Back"}</button></div>`;
+      return `<h2 id="ob-title">Your classes</h2>
+      <p class="ob-lead">Found on Blackboard. Duely counts your points right away; add each syllabus's weights now or any time on the Weights page.</p>
+      <div class="ob-classes">${list.map(obClassRow).join("")}</div>
+      <div class="ob-actions"><button class="btn primary" data-ob="save" ${OB.busy ? "disabled" : ""}>${OB.busy ? "Saving…" : "Continue"}</button><button class="ob-back" data-ob="back">Back</button></div>`;
+    },
+    done: () => `${OB_ICON}<h2 id="ob-title">You're all set</h2>
+      <p class="ob-lead">Three things worth knowing:</p>
+      <div class="ob-rows">
+        <div class="ob-row"><div class="ob-badge" style="background:var(--c3)">1</div><div><b>Hold a card to mark it done</b><span>For work Blackboard can't confirm yet, like zyBooks before it syncs.</span></div></div>
+        <div class="ob-row"><div class="ob-badge" style="background:var(--wif)">2</div><div><b>Try “What-if” on Grades</b><span>Change any score and watch your grade move. Nothing is saved.</span></div></div>
+        <div class="ob-row"><div class="ob-badge" style="background:var(--c0)">3</div><div><b>It keeps itself current</b><span>Fresh from Blackboard when you open it, and Duely updates itself.</span></div></div>
+      </div>
+      <div class="ob-actions"><button class="btn primary" data-ob="finish">Open my dashboard</button></div>`,
+  }[OB_STEPS[OB.step]];
+  $("#ob-body").innerHTML = `<div class="ob-step">${body()}</div>`;
+  $("#ob-body").querySelectorAll(".ob-class").forEach(obTotal);
+}
+
+function obClassRow(c) {
+  const p = OB.picks[c.key] ??= { on: !c.configured, label: c.label, open: false, w: {} };
+  const weights = c.categories.map(cat => `<div class="ob-wrow"><div>${esc(cat.name)} <small>${cat.count} item${cat.count === 1 ? "" : "s"}</small></div>
+      <label><input inputmode="decimal" data-w="${esc(cat.name)}" value="${p.w[cat.name] ?? ""}" placeholder="0">%</label></div>`).join("");
+  return `<div class="ob-class ${p.on || c.configured ? "" : "off"}" data-key="${esc(c.key)}">
+    <div class="ob-class-head">
+      <input type="checkbox" ${c.configured ? "checked disabled" : p.on ? "checked" : ""} aria-label="Add ${esc(c.label)}">
+      <div><input class="ob-name" value="${esc(p.label)}" ${c.configured ? "disabled" : ""} aria-label="Class name"><div class="ob-code">${esc(c.key)}${c.configured ? " · already set up" : ""}</div></div>
+      ${c.configured ? "" : `<button class="ob-wbtn" data-ob="weights">${p.open ? "Hide weights" : "Add weights"}</button>`}
+    </div>
+    ${p.open && !c.configured ? `<div class="ob-weights">${weights}<div class="ob-total"></div></div>` : ""}
+  </div>`;
+}
+function obTotal(card) {
+  const p = OB.picks[card.dataset.key]; const t = card.querySelector(".ob-total"); if (!p || !t) return;
+  const sum = Object.values(p.w).reduce((a, v) => a + (parseFloat(v) || 0), 0);
+  p.ok = sum === 0 || Math.abs(sum - 100) < 0.01;
+  t.className = "ob-total " + (sum === 0 ? "" : p.ok ? "good" : "bad");
+  t.textContent = sum === 0 ? "Leave empty to count points" : `Total ${Math.round(sum * 100) / 100} / 100${p.ok ? " ✓" : ""}`;
+  card.querySelector(".ob-wbtn")?.classList.toggle("set", sum > 0 && p.ok);
+}
+
+async function obSignIn() {
+  OB.busy = true; OB.err = ""; obRender();
+  try {
+    if (OB.status?.auth_mode === "profile") await api("/api/signin", { method: "POST" });
+    else await api("/api/refresh", { method: "POST" });
+    OB.status = await api("/api/setup");
+    if (OB.status.signed_out) OB.err = "Not connected yet. Sign in, then try again.";
+  } catch (e) { OB.err = e.body?.error || "Sign-in didn't finish. Try again."; }
+  OB.busy = false; obRender();
+}
+async function obSave() {
+  const picks = (OB.status?.courses || []).filter(c => !c.configured && OB.picks[c.key]?.on).map(c => {
+    const p = OB.picks[c.key];
+    return { key: c.key, label: p.label.trim() || c.label,
+             categories: Object.entries(p.w).filter(([, v]) => parseFloat(v) > 0).map(([name, v]) => ({ name, weight: parseFloat(v) })) };
+  });
+  const bad = picks.find(x => OB.picks[x.key].ok === false);
+  if (bad) { toast(`${bad.label}: weights must add up to 100 (or leave them empty).`, 6000); return; }
+  OB.busy = true; obRender();
+  try { if (picks.length) OB.status = await api("/api/setup", { method: "POST", body: JSON.stringify({ courses: picks }) }); obGo(OB.step + 1); }
+  catch (e) { toast((e.body?.problems || [e.message]).join(" "), 8000); }
+  OB.busy = false; obRender();
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest?.("[data-ob]");
+  if (e.target.closest?.("#welcome-link")) { e.preventDefault(); obOpen(0); return; }
+  if (e.target.closest?.("#ob-skip")) { obFinish(); return; }
+  if (!b) return;
+  const act = b.dataset.ob, card = b.closest(".ob-class");
+  if (act === "next") obGo(OB.step + 1);
+  else if (act === "back") obGo(OB.step - 1);
+  else if (act === "signin") obSignIn();
+  else if (act === "save") obSave();
+  else if (act === "finish") obFinish();
+  else if (act === "weights" && card) { const p = OB.picks[card.dataset.key]; p.open = !p.open; p.on = true; obRender(); }
+});
+document.addEventListener("input", e => {
+  const card = e.target.closest?.(".ob-class"); if (!card) return;
+  const p = OB.picks[card.dataset.key];
+  if (e.target.matches(".ob-name")) p.label = e.target.value;
+  if (e.target.matches("[data-w]")) { p.w[e.target.dataset.w] = e.target.value; obTotal(card); }
+});
+document.addEventListener("change", e => {
+  const card = e.target.closest?.(".ob-class"); if (!card || e.target.type !== "checkbox") return;
+  OB.picks[card.dataset.key].on = e.target.checked; card.classList.toggle("off", !e.target.checked);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#onboard").hidden) obFinish(false); });
+
 route();
 if (location.protocol === "file:") {
   showProblem("Open this through the dashboard server", `This page was opened as a file, so it can't reach your data. Start the server and use <b>http://127.0.0.1:8787</b>:<br><br>${START}`);
 } else {
   const slow = setTimeout(() => { $("#chip-text").textContent = "First load: fetching everything from Blackboard (about 30 s)…"; }, 2500);
+  if (location.hash === "#/welcome") obOpen(0);
+  else api("/api/setup").then(st => { if (!st.onboarded && !st.configured) obOpen(0); }).catch(() => {});
   api("/api/data").then(v => { clearTimeout(slow); render(v); if (v.auth?.signed_out) setSignedOut(true); else maybeAutoRefresh(); }).catch(e => {
     clearTimeout(slow);
     if (e.body?.signed_out) { SIGNED_OUT = true; addEventListener("focus", () => location.reload(), { once: true }); }

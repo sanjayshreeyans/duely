@@ -1,5 +1,5 @@
 @echo off
-rem Duely launcher for Windows. Normally started hidden by Duely.vbs (Start Menu).
+rem Duely launcher for Windows. Normally started hidden by Duely.exe (Start Menu).
 rem Runs <home>\run.py with the bundled uv on a pinned Python, opens the default browser;
 rem the server stops itself a few seconds after the last dashboard tab closes (APP_AUTOQUIT=1).
 setlocal EnableExtensions

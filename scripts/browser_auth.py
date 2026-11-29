@@ -455,6 +455,86 @@ def _close_gracefully(proc: subprocess.Popen) -> None:
             pass
 
 
+class _Window:
+    """The plain sign-in window: is it still open, and close it politely.
+
+    macOS: started through LaunchServices (`open -n -a Chrome`), so Chrome is its own app
+    and not a child of Duely. As a child, macOS holds Duely responsible for what Chrome
+    does: Chrome's updater then shows up as "Duely wants to modify apps" (App Management),
+    and Touch ID / passkeys are asked for on Duely's behalf and fail. The window is found
+    again by its own profile folder, which only this browser uses.
+    Windows and Linux: a normal child process, which has none of those side effects.
+    """
+
+    def __init__(self, proc: subprocess.Popen | None = None, pid: int | None = None) -> None:
+        self.proc, self.pid = proc, pid
+
+    def poll(self):
+        if self.proc is not None:
+            return self.proc.poll()
+        return None if self.pid and _pid_alive(self.pid) else 0
+
+    def close(self) -> None:
+        if self.proc is not None:
+            _close_gracefully(self.proc)
+            return
+        if not self.pid:
+            return
+        try:
+            os.kill(self.pid, 15)                    # SIGTERM: Chrome saves and quits
+        except OSError:
+            return
+        for _ in range(60):
+            if not _pid_alive(self.pid):
+                return
+            time.sleep(0.25)
+        try:
+            os.kill(self.pid, 9)
+        except OSError:
+            pass
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def profile_browser_pid(profile: Path) -> int | None:
+    """The main browser process using this app's own profile folder, if one is running."""
+    try:
+        out = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    flag = f"--user-data-dir={profile}"
+    for line in out.splitlines():
+        pid, _, cmd = line.strip().partition(" ")
+        if flag in cmd and "--type=" not in cmd and pid.isdigit():   # helpers carry --type=
+            return int(pid)
+    return None
+
+
+def _start_plain_browser(exe: str, profile: Path) -> _Window | None:
+    cmd = browser_command(exe, profile, visible=True, debug=False)
+    bundle = _mac_bundle(exe) if sys.platform == "darwin" else None
+    try:
+        if bundle:
+            subprocess.run(["open", "-n", "-a", bundle, "--args", *cmd[1:]], capture_output=True, timeout=30)
+            for _ in range(60):                      # up to 15 s for it to appear
+                pid = profile_browser_pid(profile)
+                if pid:
+                    return _Window(pid=pid)
+                time.sleep(0.25)
+            return None
+        return _Window(proc=_launch(cmd, True))
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def human_sign_in(exe: str, profile: Path, timeout: float, poll_s: float = 1.0,
                   clock=time.monotonic, sleep=time.sleep, now=time.time) -> bool:
     """The student signs in in a plain browser window. True once they reach Blackboard.
@@ -465,20 +545,19 @@ def human_sign_in(exe: str, profile: Path, timeout: float, poll_s: float = 1.0,
     """
     (profile / "DevToolsActivePort").unlink(missing_ok=True)
     started = now()
-    try:
-        proc = _launch(browser_command(exe, profile, visible=True, debug=False), True)
-    except OSError:
+    win = _start_plain_browser(exe, profile)
+    if win is None:
         return False
     deadline = clock() + timeout
     while clock() < deadline:
-        if proc.poll() is not None:              # the student closed the window
+        if win.poll() is not None:               # the student closed the window
             return reached_blackboard(profile, started)
         if reached_blackboard(profile, started):
             sleep(1.5)                           # let Chrome finish writing the sign-in
-            _close_gracefully(proc)
+            win.close()
             return True
         sleep(poll_s)
-    _close_gracefully(proc)
+    win.close()
     return False
 
 

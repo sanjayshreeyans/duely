@@ -55,6 +55,24 @@ import health  # noqa: E402
 import autoupdate  # noqa: E402
 
 AUTO: "autoupdate.AutoUpdater | None" = None   # set in main(); None while tests import this module
+def onboarded_file() -> Path:
+    return pu.app_home() / "onboarded"           # the welcome flow was finished once
+
+
+def setup_status(state) -> dict:
+    """What the welcome flow needs: is this a first run, is Blackboard connected, which
+    classes exist on Blackboard and which are set up. Never raises."""
+    rules = state.rules()
+    out = {"onboarded": onboarded_file().exists(), "configured": len(rules.get("courses", {})),
+           "auth_mode": ug.auth_mode(), "signed_out": bool(state.auth.get("signed_out")),
+           "have_data": state.raw is not None, "courses": []}
+    try:
+        state.ensure_data()
+        out["have_data"] = state.raw is not None
+        out["courses"] = dd.suggest_courses(state.raw or {}, rules)
+    except (Exception, SystemExit) as err:  # noqa: BLE001
+        out["signed_out"] = out["signed_out"] or is_signed_out(err)
+    return out
 import platform_utils as pu  # noqa: E402
 import uark_grades as ug  # noqa: E402
 
@@ -449,6 +467,8 @@ def make_handler(state: State, port: int):
                                      if up.get("enabled") else None})
                 elif url.path == "/api/update":
                     self._json(200, AUTO.snapshot() if AUTO else {"enabled": False})
+                elif url.path == "/api/setup":
+                    self._json(200, setup_status(state))
                 elif url.path == "/api/data":
                     self._json(200, state.view())
                 elif url.path == "/api/weights":
@@ -502,6 +522,25 @@ def make_handler(state: State, port: int):
                     return self._json(200, {**state.view(), "refreshed": True})
                 except (Exception, SystemExit) as err:  # noqa: BLE001
                     return self._error(err)
+            if url.path == "/api/setup":
+                # First-run setup: save the classes the student picked (and any weights), and
+                # remember that the welcome flow is done.
+                try:
+                    body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 200_000)) or b"{}")
+                except ValueError:
+                    return self._json(400, {"error": "send JSON"})
+                picks = body.get("courses") or []
+                if picks:
+                    rules = dd.apply_setup(state.rules(), picks)
+                    problems = dd.check_rules(rules)
+                    if problems:
+                        return self._json(400, {"problems": problems})
+                    state.weights.parent.mkdir(parents=True, exist_ok=True)
+                    state.weights.write_text(json.dumps(rules, indent=2, ensure_ascii=False) + "\n")
+                if body.get("finish"):
+                    onboarded_file().parent.mkdir(parents=True, exist_ok=True)
+                    onboarded_file().write_text(datetime.now(timezone.utc).isoformat() + "\n")
+                return self._json(200, setup_status(state))
             if url.path == "/api/update":
                 # Check now / Update now. Install verifies, unpacks beside the running
                 # version and test-starts it; the Restart banner then switches over.
