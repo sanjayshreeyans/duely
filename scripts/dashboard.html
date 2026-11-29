@@ -1740,7 +1740,8 @@ function obRender() {
         : OB.err ? `<div class="ob-status err">${esc(OB.err)}</div>` : ""}
       <ul class="ob-tips">
         <li><span>When Microsoft asks <b>“Stay signed in?”</b>, choose <b>Yes</b>. Duely then reconnects by itself for about 3 months.</span></li>
-        <li><span>Passkey on your phone? Scan the QR code. If it hangs, choose <b>“Other ways to sign in”</b>: your password, then your usual MFA step (an Authenticator approval or a code).</span></li>
+        <li><span>Easiest: choose <b>“Other ways to sign in”</b>, then your password and your usual MFA step (an Authenticator approval or a code).</span></li>
+        <li><span>Phone passkey (QR code)? It only connects when your normal Chrome is closed, so password + MFA is simpler.</span></li>
       </ul>
       <div class="ob-actions">${connected ? `<button class="btn primary" data-ob="next">Continue</button>`
         : `<button class="btn primary" data-ob="signin" ${OB.busy ? "disabled" : ""}>${s.auth_mode === "profile" ? "Open sign-in window" : "Check again"}</button>`}

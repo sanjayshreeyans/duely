@@ -264,7 +264,17 @@ class Presence:
     def __init__(self) -> None:
         self.tabs: dict[str, float] = {}
         self.ever, self.last_gone, self.started = False, 0.0, time.time()
+        self.grace_until = 0.0
         self.lock = threading.Lock()
+
+    def open_tabs(self) -> int:
+        with self.lock:
+            return len(self.tabs)
+
+    def expect_tab(self, seconds: float = 30) -> None:
+        """A tab is about to open (Duely reopened itself): don't quit meanwhile."""
+        with self.lock:
+            self.grace_until = time.time() + seconds
 
     def hello(self, tab: str) -> None:
         with self.lock:
@@ -283,7 +293,7 @@ class Presence:
                 if now - seen > 150:
                     del self.tabs[t]
                     self.last_gone = now
-            if self.tabs:
+            if self.tabs or now < self.grace_until:
                 return False
             if not self.ever:
                 return now - self.started > 120
@@ -291,6 +301,27 @@ class Presence:
 
 
 PRESENCE = Presence()
+
+
+def signing_in() -> bool:
+    """A Duely sign-in window is open (profile mode). The dashboard tab can close along
+    with it (macOS may put the tab in that Chrome when it's the only one running), so
+    the server must not stop meanwhile."""
+    ba = sys.modules.get("browser_auth")
+    return bool(ba and ba.signing_in())
+
+
+def show_dashboard(port: int) -> None:
+    """Open the dashboard in the student's browser (Chrome on macOS when installed)."""
+    url = f"http://127.0.0.1:{port}"
+    PRESENCE.expect_tab(30)
+    try:
+        if sys.platform == "darwin" and Path("/Applications/Google Chrome.app").exists():
+            subprocess.Popen(["open", "-a", "Google Chrome", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            webbrowser.open(url)
+    except OSError:
+        pass
 TAB_ID = __import__("re").compile(r"[a-z0-9]{4,24}")
 
 
@@ -512,12 +543,19 @@ def make_handler(state: State, port: int):
                 import browser_auth
                 # Waits (up to VISIBLE_WAIT_S) while the student signs in in that window, then
                 # fetches and answers with the fresh view. A second click joins the first.
+                port = self.server.server_address[1]
+
+                def reopen_if_closed() -> None:
+                    time.sleep(3)                    # the old tab says bye, or hello, by now
+                    if PRESENCE.open_tabs() == 0:
+                        show_dashboard(port)
                 if not browser_auth.sign_in_once(visible=True):
                     return self._json(401, {"signed_out": True, "login_url": LOGIN_URL,
                                             "error": "Sign-in didn't finish. Try Log in again."})
                 try:
                     ug.session(force_new=True)
                     state.auth = {"signed_out": False, "since": None}
+                    threading.Thread(target=reopen_if_closed, daemon=True).start()
                     state.refresh()
                     return self._json(200, {**state.view(), "refreshed": True})
                 except (Exception, SystemExit) as err:  # noqa: BLE001
@@ -734,7 +772,7 @@ def main() -> None:
 
     if os.environ.get("APP_AUTOQUIT") == "1":       # started from the Dock app
         def watchdog() -> None:
-            while not PRESENCE.should_quit():
+            while not PRESENCE.should_quit() or signing_in():
                 time.sleep(1)
             print("Last dashboard tab closed: stopping.")
             with state.lock:                     # let a refresh in progress finish first

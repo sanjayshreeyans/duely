@@ -351,7 +351,7 @@ def wait_until_signed_in(cdp, timeout: float, poll_s: float = POLL_S,
 # ---------------------------------------------------------------- launching and closing
 
 
-def browser_command(exe: str, profile: Path, visible: bool, debug: bool = True) -> list[str]:
+def browser_command(exe: str, profile: Path, visible: bool, debug: bool = True, url: str | None = None) -> list[str]:
     """The command that starts the browser on this app's profile.
 
     `visible=False` only means "don't take focus": on macOS it goes through `open -g`
@@ -363,11 +363,10 @@ def browser_command(exe: str, profile: Path, visible: bool, debug: bool = True) 
     # one. The DevTools port is only used for the short background step afterwards.
     args = [f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
             *(["--remote-debugging-port=0"] if debug else []),
-            # A small, plain window that starts fast: no tabs or toolbar, and none of the
-            # startup extras a login page doesn't need. Security features (Safe Browsing,
-            # site isolation, certificate checks) are untouched.
-            "--disable-sync", "--disable-features=Translate,MediaRouter,OptimizationHints",
-            "--window-size=520,760", f"--app={SSO_URL}"]
+            # A small window with no tabs or toolbar. Otherwise stock Chrome: no features
+            # switched off. (Turning off MediaRouter & co. was tried and is suspected of
+            # breaking phone passkeys, which need Chrome's nearby-device support.)
+            "--window-size=520,760", f"--app={url or SSO_URL}"]
     bundle = _mac_bundle(exe) if sys.platform == "darwin" else None
     if bundle and not visible:
         # -n: a new instance even if the student's own copy of this browser is running.
@@ -519,7 +518,9 @@ def profile_browser_pid(profile: Path) -> int | None:
 
 
 def _start_plain_browser(exe: str, profile: Path) -> _Window | None:
-    cmd = browser_command(exe, profile, visible=True, debug=False)
+    # The student starts on Blackboard's own front page and clicks "Login to Blackboard",
+    # the same way as in their own browser. (The background step uses SSO_URL: no one clicks.)
+    cmd = browser_command(exe, profile, visible=True, debug=False, url=START_URL)
     bundle = _mac_bundle(exe) if sys.platform == "darwin" else None
     try:
         if bundle:

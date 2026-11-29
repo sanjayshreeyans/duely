@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import threading
 import types
 import zipfile
@@ -443,3 +444,15 @@ def test_setup_finds_classes_and_makes_valid_rules():
     assert dd.check_rules(rules) == []
     assert rules["courses"]["HIST 2003"]["bonus"] == ["extra"], "existing rules are kept"
     assert rules["courses"]["BIOL 10103"]["categories"][1] == {"name": "Labs", "weight": 40.0, "category": ["Labs"]}
+
+
+def test_presence_waits_for_a_reopened_tab():
+    """Regression 2026-11-28: the dashboard tab closed with the sign-in Chrome and Duely
+    stopped; after sign-in it reopens itself and must not quit before the tab loads."""
+    import dashboard_server as ds
+    p = ds.Presence()
+    p.hello("abcd"); p.bye("abcd")
+    t0 = p.last_gone
+    assert p.should_quit(t0 + 5), "normally: quit a few seconds after the last tab"
+    p.expect_tab(30)
+    assert not p.should_quit(time.time() + 5) and p.open_tabs() == 0

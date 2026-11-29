@@ -542,6 +542,9 @@ def test_mac_sign_in_window_is_its_own_app_not_a_child(monkeypatch, tmp_path):
     assert cmd[:4] == ["open", "-n", "-a", "/Applications/Google Chrome.app"] and cmd[4] == "--args"
     assert f"--user-data-dir={tmp_path / 'p'}" in cmd
     assert not any("remote-debugging" in a for a in cmd), "no DevTools while a person signs in"
+    assert cmd[-1] == f"--app={ba.START_URL}", "the student starts on Blackboard's front page"
+    assert not any(x.startswith(("--disable-features", "--disable-sync")) for x in cmd), \
+        "stock Chrome: phone passkeys need its nearby-device features"
 
 
 def test_windows_sign_in_window_is_a_normal_process(monkeypatch, tmp_path):
