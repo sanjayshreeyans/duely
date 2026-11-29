@@ -178,3 +178,65 @@ class AutoUpdater:
                 self.install(manual=False)
             if stop.wait(every_s):
                 return
+
+
+# ---------------------------------------------------------------- what's new
+# Each release ships scripts/changelog.json. After an update the page shows one quiet line
+# for what changed since the version the student last saw (<home>/seen-version.txt).
+SEEN_FILE = "seen-version.txt"
+NEWS_MAX = 3                     # at most this many versions in one note
+
+
+def load_changelog(release_root: Path) -> list[dict]:
+    """[{version, date, items}] from the release's changelog.json; bad entries are skipped."""
+    try:
+        data = json.loads((release_root / "scripts" / "changelog.json").read_text())
+    except (OSError, ValueError):
+        return []
+    out = []
+    for e in data.get("versions", []) if isinstance(data, dict) else []:
+        try:
+            updater.parse_version(e["version"])
+            items = [str(i).strip() for i in e["items"] if str(i).strip()]
+        except (KeyError, TypeError, updater.UpdateError):
+            continue
+        if items:
+            out.append({"version": e["version"], "date": str(e.get("date", "")), "items": items})
+    return out
+
+
+def mark_seen(home: Path, version: str) -> None:
+    home.mkdir(parents=True, exist_ok=True)
+    updater._write_atomic(home / SEEN_FILE, (version + "\n").encode())
+
+
+def whats_new(home: Path, release_root: Path, current: str, first_run: bool) -> dict | None:
+    """What changed since the version the student last saw, or None.
+
+    A first run (welcome flow not finished) has nothing "new": it only records the version.
+    An install from before this feature has no seen-version.txt yet; previous.txt (the
+    version it updated from) stands in for it, so that update still gets its note."""
+    try:
+        cur = updater.parse_version(current)
+    except updater.UpdateError:
+        return None                                   # a git checkout: no releases here
+    try:
+        seen = (home / SEEN_FILE).read_text().strip()
+    except OSError:
+        seen = "" if first_run else (updater.read_pointer(home, "previous") or "")
+        if not seen:
+            mark_seen(home, current)
+            return None
+    try:
+        old = updater.parse_version(seen)
+    except updater.UpdateError:
+        old = ()
+    if old >= cur:
+        return None
+    entries = sorted((e for e in load_changelog(release_root)
+                      if old < updater.parse_version(e["version"]) <= cur),
+                     key=lambda e: updater.parse_version(e["version"]), reverse=True)
+    if not entries:
+        mark_seen(home, current)
+        return None
+    return {"version": current, "from": seen or None, "entries": entries[:NEWS_MAX]}

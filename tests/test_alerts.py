@@ -79,3 +79,15 @@ def test_state_file_round_trip(tmp_path):
     assert al.load(f) == {"seq": 3}
     f.write_text("not json")
     assert al.load(f) == {}
+
+
+def test_presence_idle_ignores_tabs_that_vanished_without_saying_bye():
+    import dashboard_server as ds
+    p = ds.Presence()
+    assert p.idle(), "no tab ever opened"
+    p.hello("abc123")
+    assert not p.idle()
+    assert p.idle(now=__import__("time").time() + 200), "a tab silent for 150 s counts as gone"
+    p.expect_tab(30)
+    p.bye("abc123")
+    assert not p.idle(), "a tab about to open keeps it busy"

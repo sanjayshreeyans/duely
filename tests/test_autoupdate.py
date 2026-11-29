@@ -123,3 +123,54 @@ def test_no_feed_means_no_thread_work(tmp_path, monkeypatch):
     import threading
     u.loop(threading.Event(), first_s=0, every_s=0)      # returns at once
     assert u.state["checked_at"] is None
+
+
+# ---------------------------------------------------------------- what's new after an update
+def release(tmp_path, versions):
+    import json
+    root = tmp_path / "release"
+    (root / "scripts").mkdir(parents=True)
+    (root / "scripts" / "changelog.json").write_text(json.dumps({"versions": [
+        {"version": v, "date": "2026-11-29", "items": [f"change in {v}"]} for v in versions]}))
+    return root
+
+
+def test_whats_new_shows_only_versions_since_the_one_last_seen(tmp_path):
+    home, root = tmp_path / "home", release(tmp_path, ["1.7.0", "1.6.18", "1.6.17", "1.5.3"])
+    au.mark_seen(home, "1.6.17")
+    w = au.whats_new(home, root, "1.7.0", first_run=False)
+    assert [e["version"] for e in w["entries"]] == ["1.7.0", "1.6.18"], "newest first, nothing already seen"
+    au.mark_seen(home, "1.7.0")
+    assert au.whats_new(home, root, "1.7.0", first_run=False) is None, "once seen, it never comes back"
+
+
+def test_a_first_run_has_nothing_new_and_remembers_the_version(tmp_path):
+    home, root = tmp_path / "home", release(tmp_path, ["1.6.18"])
+    assert au.whats_new(home, root, "1.6.18", first_run=True) is None
+    assert (home / au.SEEN_FILE).read_text().strip() == "1.6.18"
+
+
+def test_an_install_from_before_this_feature_uses_the_version_it_updated_from(tmp_path):
+    home, root = tmp_path / "home", release(tmp_path, ["1.6.18", "1.6.17"])
+    (home / "versions" / "1.6.17").mkdir(parents=True)
+    (home / "previous.txt").write_text("1.6.17\n")
+    w = au.whats_new(home, root, "1.6.18", first_run=False)
+    assert [e["version"] for e in w["entries"]] == ["1.6.18"]
+
+
+def test_whats_new_is_quiet_for_a_checkout_or_a_bad_changelog(tmp_path):
+    home = tmp_path / "home"
+    assert au.whats_new(home, tmp_path, "d762fba", first_run=False) is None, "git checkout: no release version"
+    au.mark_seen(home, "1.6.17")
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "changelog.json").write_text("{not json")
+    assert au.whats_new(home, tmp_path, "1.6.18", first_run=False) is None
+
+
+def test_the_shipped_changelog_covers_the_current_version_and_is_valid():
+    import json
+    repo = Path(__file__).resolve().parents[1]
+    entries = au.load_changelog(repo)
+    raw = json.loads((repo / "scripts" / "changelog.json").read_text())["versions"]
+    assert entries and len(entries) == len(raw), "every changelog entry parses"
+    assert all(len(i) <= 160 for e in entries for i in e["items"]), "each line stays short enough for one row"

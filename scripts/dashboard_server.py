@@ -360,6 +360,13 @@ class Presence:
                 return now - self.started > 120
             return now - self.last_gone > 4
 
+    def idle(self, now: float | None = None) -> bool:
+        """No dashboard tab has said hello in the last 150 s (closed tabs that never sent
+        bye count as gone), and none is about to open."""
+        now = now or time.time()
+        with self.lock:
+            return now >= self.grace_until and not any(now - seen <= 150 for seen in self.tabs.values())
+
 
 PRESENCE = Presence()
 
@@ -721,6 +728,9 @@ def make_handler(state: State, port: int):
                                      if up.get("enabled") else None})
                 elif url.path == "/api/update":
                     self._json(200, AUTO.snapshot() if AUTO else {"enabled": False})
+                elif url.path == "/api/whats-new":
+                    self._json(200, autoupdate.whats_new(pu.app_home(), HERE.parent, SERVER["version"],
+                                                         first_run=not onboarded_file().exists()) or {"entries": []})
                 elif url.path == "/api/setup":
                     self._json(200, setup_status(state))
                 elif url.path == "/api/data":
@@ -907,6 +917,13 @@ def make_handler(state: State, port: int):
                 if body.get("action") == "install" and AUTO.state["available"]:
                     AUTO.install(manual=True)
                 return self._json(200, {**AUTO.snapshot(), "latest_installed": latest_version()})
+            if url.path == "/api/whats-new":       # the student closed (or saw) the note
+                try:
+                    autoupdate.updater.parse_version(SERVER["version"])
+                    autoupdate.mark_seen(pu.app_home(), SERVER["version"])
+                except (autoupdate.updater.UpdateError, OSError):
+                    pass                            # a git checkout has no release version
+                return self._json(200, {"ok": True})
             if url.path == "/api/whatif":
                 # Hypothetical scores: computed from the cached data, never stored, never
                 # sent to Blackboard. Validated so a typo can't crash anything.
@@ -1104,7 +1121,21 @@ def main() -> None:
                     last = 0
                 if time.time() - last >= CHECK_EVERY_S and not signing_in():
                     check_now(state)
+                switch_if_updated()
                 time.sleep(60)
+
+        def switch_if_updated() -> None:
+            """The menu bar server runs for days, so an update installed in the background
+            would wait for a Restart click. While no dashboard tab is open, switch over by
+            itself (same pid and port; the menu bar app reconnects). With a tab open, the
+            page's "Duely was updated · Restart" banner stays in charge."""
+            if (latest_version() == SERVER["version"] or not PRESENCE.idle() or signing_in()
+                    or (AUTO and AUTO.state.get("busy"))):
+                return
+            print(f"Switching to Duely {latest_version()} (installed in the background).", flush=True)
+            with state.lock:                     # let a refresh in progress finish first
+                sys.stdout.flush(); sys.stderr.flush()
+                os.execv(sys.executable, restart_argv())
         threading.Thread(target=hourly, daemon=True).start()
 
     if os.environ.get("APP_AUTOQUIT") == "1":       # started from the Dock app

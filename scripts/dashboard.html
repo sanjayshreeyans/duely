@@ -632,6 +632,18 @@ footer code { font-size: 13px; }
 @keyframes obPoint { 50% { transform: translate(5px, -5px); } }
 @media (prefers-reduced-motion: reduce) { .ob-point .arrow { animation: none; } }
 .ob-steps-fix { margin: 0 0 22px; padding-left: 22px; color: var(--ink-2); font-size: 15px; display: grid; gap: 6px; }
+/* "What's new": one quiet line after an update */
+#news-card .news { margin: 12px 0 0; display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap;
+  padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--good-tint); font-size: 14px; }
+#news-card .tag { font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--good); white-space: nowrap; }
+#news-card .one { flex: 1 1 200px; min-width: 0; color: var(--ink-2); }
+#news-card button { background: none; border: 0; font: inherit; font-weight: 650; color: var(--muted); padding: 4px 6px; border-radius: 8px; cursor: pointer; }
+#news-card button:hover { color: var(--ink); }
+#news-card .more { margin-left: auto; }
+#news-card ul { flex-basis: 100%; margin: 2px 0 4px; padding-left: 18px; color: var(--ink-2); list-style: disc; }
+#news-card li { margin: 3px 0; }
+#news-card li.v { list-style: none; margin: 8px 0 2px -18px; font-weight: 700; color: var(--ink); }
+#news-card li.v:first-child { margin-top: 0; }
 #love-card .alert { margin: 14px 0 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 #love-card .t { flex: 1 1 240px; }
 #love-card .heart { font-size: 22px; line-height: 1; }
@@ -710,6 +722,7 @@ footer code { font-size: 13px; }
   </div>
 </nav>
 <div id="update-banner" hidden></div>
+<div id="news-card" hidden></div>
 <div id="login-banner" hidden></div>
 <div id="alerts-card" hidden></div>
 <div id="love-card" hidden></div>
@@ -2059,6 +2072,36 @@ document.addEventListener("click", async e => {
   }
   $("#update-banner .t").textContent = "Restart is taking longer than expected. Close the tab and click Duely in the Dock.";
 });
+
+/* "What's new": shown once after an update, as a single line. "See all" opens the list;
+   ✕, or leaving the page, marks this version as seen so the note never comes back. */
+let NEWS_SHOWN = false;
+async function showWhatsNew() {
+  if (location.protocol === "file:") return;
+  let w = null;
+  try { w = await fetch("/api/whats-new", { cache: "no-store" }).then(r => r.json()); } catch { return; }
+  if (!w?.entries?.length || !$("#onboard").hidden) return;
+  const items = w.entries.flatMap(e => e.items), many = w.entries.length > 1;
+  const list = w.entries.map(e => (many ? `<li class="v">Duely ${esc(e.version)}</li>` : "") +
+    e.items.map(i => `<li>${esc(i)}</li>`).join("")).join("");
+  $("#news-card").innerHTML = `<div class="wrap"><div class="news" role="status">
+    <span class="tag">New in ${esc(w.version)}</span><span class="one">${esc(items[0])}</span>
+    ${items.length > 1 ? `<button class="more" aria-expanded="false">See all ${items.length}</button>` : ""}
+    <button class="x" aria-label="Close what's new">✕</button><ul hidden>${list}</ul></div></div>`;
+  $("#news-card").hidden = false; NEWS_SHOWN = true;
+}
+function newsSeen() { if (NEWS_SHOWN) { NEWS_SHOWN = false; navigator.sendBeacon("/api/whats-new", ""); } }
+document.addEventListener("click", e => {
+  const more = e.target.closest?.("#news-card .more");
+  if (more) {
+    const ul = $("#news-card ul"), open = ul.hidden;
+    ul.hidden = !open; $("#news-card .one").hidden = open;
+    more.setAttribute("aria-expanded", String(open)); more.textContent = open ? "Less" : `See all ${ul.querySelectorAll("li:not(.v)").length}`;
+  }
+  if (e.target.closest?.("#news-card .x")) { $("#news-card").hidden = true; newsSeen(); }
+});
+addEventListener("pagehide", newsSeen);
+showWhatsNew();
 
 /* Presence: tell the server this tab is open, so the Dock app's server can stop itself
    a few seconds after the last dashboard tab closes. Harmless when run by hand. */

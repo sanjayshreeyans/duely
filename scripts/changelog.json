@@ -1,0 +1,36 @@
+{
+  "versions": [
+    {
+      "version": "1.6.18",
+      "date": "2026-11-29",
+      "items": [
+        "After each update, a short note like this one shows what changed.",
+        "On Mac, an update now switches over by itself while Duely's page is closed. No Restart click needed."
+      ]
+    },
+    {
+      "version": "1.6.17",
+      "date": "2026-11-29",
+      "items": [
+        "Menu bar app for Mac: checks every hour while your Mac is awake and alerts you to new grades, due work and announcements.",
+        "Add your own due items: click + on any day, or click a date in an announcement.",
+        "The overview headline says the most useful thing first."
+      ]
+    },
+    {
+      "version": "1.5.5",
+      "date": "2026-11-29",
+      "items": [
+        "No Chrome window pops up when Duely opens. Your Blackboard session is reused, so most starts need no browser."
+      ]
+    },
+    {
+      "version": "1.5.3",
+      "date": "2026-11-28",
+      "items": [
+        "Sign-in works with passkeys (Touch ID and phone) and finishes in seconds.",
+        "Your classes show in about 2 seconds; outlines and announcements follow in the background."
+      ]
+    }
+  ]
+}
