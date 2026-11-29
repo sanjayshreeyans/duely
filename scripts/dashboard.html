@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Gradebook</title>
+<title>Duely</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -505,9 +505,9 @@ footer code { font-size: 13px; }
 
 <nav class="nav">
   <div class="wrap">
-    <a class="brand" href="#/overview" aria-label="Gradebook overview">
+    <a class="brand" href="#/overview" aria-label="Duely overview">
       <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>
-      Gradebook
+      Duely
     </a>
     <div class="tabs" role="navigation" aria-label="Pages">
       <a class="tab" href="#/overview" data-tab="overview">Overview</a>
@@ -1493,7 +1493,7 @@ function setSignedOut(on, checking = false) {
   const el = $("#login-banner"); el.hidden = !on;
   if (!on) { el.innerHTML = ""; return; }
   el.innerHTML = `<div class="wrap"><div class="alert warn"><svg><use href="#i-warn"/></svg>
-    <div class="t">${checking === "window" ? "Sign in in the Gradebook window" : checking ? "Checking your Blackboard sign-in…" : "You're signed out of Blackboard"}
+    <div class="t">${checking === "window" ? "Sign in in the Duely window" : checking ? "Checking your Blackboard sign-in…" : "You're signed out of Blackboard"}
       <div class="d" style="margin-top:2px">${checking === "window" ? "When Microsoft asks \u201cStay signed in?\u201d, choose Yes. The window closes by itself and your grades load here." : checking ? "This can take up to a minute after you log in." : `Showing data from ${esc(md(D(VIEW?.fetched || Date.now())))}, ${esc(hm(D(VIEW?.fetched || Date.now())))}. Log in, then come back here and it updates by itself. You usually won't have to type anything \u2014 your university sign-in is remembered for about 3 months.`}</div></div>
     ${checking ? "" : `<button class="act primary" id="login-btn">Log in</button>`}</div></div>`;
 }
@@ -1510,7 +1510,7 @@ async function reconnect() {
 }
 document.addEventListener("click", e => {
   if (!e.target.closest?.("#login-btn")) return;
-  if (VIEW?.auth?.mode === "profile") profileSignIn();   // Gradebook's own sign-in window
+  if (VIEW?.auth?.mode === "profile") profileSignIn();   // Duely's own sign-in window
   else window.open(LOGIN_URL, "_blank", "noopener");   // a normal Chrome tab: that's where sign-in counts
 });
 async function profileSignIn() {
@@ -1580,7 +1580,7 @@ function showProblem(title, html) {
 }
 const START = `<code>cd "&lt;your semester folder&gt;" &amp;&amp; uv run ~/.agents/skills/uark-grades/scripts/dashboard_server.py --open</code>`;
 
-/* "Gradebook was updated": a newer version was committed (tests passed) since this
+/* "Duely was updated": a newer version was committed (tests passed) since this
    server started. Restart swaps the server for the new code and reloads the page. */
 let RESTARTING = false, UPDATING = false, BANNER = "";
 function showUpdate(h) {
@@ -1593,10 +1593,10 @@ function showUpdate(h) {
   BANNER = mode; el.hidden = !mode;
   const notes = h.update?.notes ? `<div class="d" style="margin-top:2px">${esc(h.update.notes)}</div>` : "";
   if (installed) el.innerHTML = `<div class="wrap"><div class="alert good"><svg><use href="#i-good"/></svg>
-    <div class="t">Gradebook was updated<div class="d" style="margin-top:2px">Version ${esc(h.latest)} is ready. Restart to use it; your data stays.</div>${notes}</div>
+    <div class="t">Duely was updated<div class="d" style="margin-top:2px">Version ${esc(h.latest)} is ready. Restart to use it; your data stays.</div>${notes}</div>
     <button class="act primary" id="restart-btn">Restart</button></div></div>`;
   else if (avail) el.innerHTML = `<div class="wrap"><div class="alert"><svg><use href="#i-good"/></svg>
-    <div class="t">Gradebook ${esc(h.update.latest)} is available${notes}</div>
+    <div class="t">Duely ${esc(h.update.latest)} is available${notes}</div>
     <button class="act primary" id="update-now-btn">Update now</button></div></div>`;
   else el.innerHTML = "";
 }
@@ -1614,7 +1614,7 @@ document.addEventListener("click", async e => {
 document.addEventListener("click", async e => {
   if (!e.target.closest?.("#restart-btn")) return;
   RESTARTING = true;
-  $("#update-banner .t").innerHTML = "Restarting Gradebook…";
+  $("#update-banner .t").innerHTML = "Restarting Duely…";
   e.target.closest("#restart-btn").remove();
   try { await api("/api/restart", { method: "POST" }); } catch {}
   for (let k = 0; k < 60; k++) {                     // up to ~30 s for the new server to answer
@@ -1622,7 +1622,7 @@ document.addEventListener("click", async e => {
     try { const h = await fetch("/api/hello", { cache: "no-store" }).then(r => r.json());
       if (h.version === h.latest) { location.reload(); return; } } catch {}
   }
-  $("#update-banner .t").textContent = "Restart is taking longer than expected. Close the tab and click Gradebook in the Dock.";
+  $("#update-banner .t").textContent = "Restart is taking longer than expected. Close the tab and click Duely in the Dock.";
 });
 
 /* Presence: tell the server this tab is open, so the Dock app's server can stop itself

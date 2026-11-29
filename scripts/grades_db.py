@@ -1,7 +1,7 @@
 """SQLite history for uark-grades: every refresh is a timestamped snapshot.
 
 Database: grades.db in platform_utils.data_dir(): ~/.local/share/uark-grades on macOS,
-%LOCALAPPDATA%\\Gradebook\\data on Windows (kept out of cloud-synced folders on purpose).
+%LOCALAPPDATA%\\Duely\\data on Windows (kept out of cloud-synced folders on purpose).
 
 Tables (all times are ISO 8601 with a UTC offset):
   fetches        one row per refresh: id, fetched_at, student

@@ -89,7 +89,7 @@ def checks(view: dict, rules: dict, fetch_errors: list, gaps: list) -> list[dict
     srv = view.get("server") or {}
     if srv.get("rss_mb") and srv["rss_mb"] > 0.75 * srv["mem_limit_mb"]:
         add("warn", f"Dashboard server is using {srv['rss_mb']:.0f} MB",
-            f"Limit is {srv['mem_limit_mb']} MB. Close and reopen Gradebook to start fresh.")
+            f"Limit is {srv['mem_limit_mb']} MB. Close and reopen Duely to start fresh.")
 
     rank = {"bad": 0, "warn": 1, "info": 2, "ok": 3}
     return sorted(out, key=lambda x: rank[x["level"]])

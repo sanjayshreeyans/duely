@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["pycryptodome>=3.20", "pypdf==7.1.1"]
 # ///
-"""Stable entry point for the installed Gradebook app. Launchers run this file, never a
+"""Stable entry point for the installed Duely app. Launchers run this file, never a
 version folder, so an update needs nothing but a new current.txt.
 
     uv run <home>/run.py [dashboard_server.py arguments...]
@@ -47,13 +47,13 @@ def target() -> Path:
     if (home / "current.txt").exists():
         found = _pointed(home, "current")
         if found is None and (found := _pointed(home, "previous")) is not None:
-            print("Gradebook: the current version is missing; starting the previous one.", file=sys.stderr)
+            print("Duely: the current version is missing; starting the previous one.", file=sys.stderr)
         if found is not None:
             return found
-        sys.exit(f"Gradebook: no runnable version in {home} (current.txt and previous.txt are unusable).")
+        sys.exit(f"Duely: no runnable version in {home} (current.txt and previous.txt are unusable).")
     if (HERE / "dashboard_server.py").is_file():
         return HERE / "dashboard_server.py"                   # a git checkout
-    sys.exit(f"Gradebook is not installed: no current.txt in {home}.")
+    sys.exit(f"Duely is not installed: no current.txt in {home}.")
 
 
 def main() -> None:

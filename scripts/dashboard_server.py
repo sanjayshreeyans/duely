@@ -441,7 +441,7 @@ def make_handler(state: State, port: int):
                     tab = urllib.parse.parse_qs(url.query).get("tab", [""])[0]
                     if TAB_ID.fullmatch(tab):
                         PRESENCE.hello(tab)
-                    # the page shows "Gradebook was updated" when these differ, and
+                    # the page shows "Duely was updated" when these differ, and
                     # "Update available" when a release is out but not installed yet
                     up = AUTO.snapshot() if AUTO else {}
                     self._json(200, {"ok": True, "version": SERVER["version"], "latest": latest_version(),
@@ -485,7 +485,7 @@ def make_handler(state: State, port: int):
                 return
             url = urllib.parse.urlparse(self.path)
             if url.path == "/api/signin":
-                # Profile mode: open Gradebook's own browser window so the student can sign in.
+                # Profile mode: open Duely's own browser window so the student can sign in.
                 # (Chrome mode signs in through the student's normal browser instead.)
                 if ug.auth_mode() != "profile":
                     return self._json(409, {"error": "not in profile sign-in mode"})

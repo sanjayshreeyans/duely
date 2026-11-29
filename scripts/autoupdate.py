@@ -16,7 +16,7 @@ The rules (as in Sparkle, Chrome and Crossfield):
   * "Update now" installs at once, whatever its age.
 Installing never touches the running version: updater.install verifies the signature and
 checksum, unpacks beside the current version, test-starts it, then switches current.txt.
-The page then shows "Gradebook was updated · Restart". Every attempt goes to
+The page then shows "Duely was updated · Restart". Every attempt goes to
 <home>/updates.json (newest last, 50 kept).
 """
 from __future__ import annotations

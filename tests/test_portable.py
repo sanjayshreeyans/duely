@@ -32,24 +32,45 @@ def test_paths_on_windows_use_localappdata(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.delenv("GRADEBOOK_HOME", raising=False)
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
-    assert pu.app_home() == tmp_path / "Local" / "Gradebook"
-    assert pu.data_dir() == tmp_path / "Local" / "Gradebook" / "data"
-    assert pu.cache_dir() == tmp_path / "Local" / "Gradebook" / "cache"
+    assert pu.app_home() == tmp_path / "Local" / "Duely"
+    assert pu.data_dir() == tmp_path / "Local" / "Duely" / "data"
+    assert pu.cache_dir() == tmp_path / "Local" / "Duely" / "cache"
 
 
-def test_paths_on_macos_keep_the_existing_data(monkeypatch):
+def test_paths_on_macos_keep_the_existing_data(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.delenv("GRADEBOOK_HOME", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
     home = Path.home()
-    assert pu.app_home() == home / "Library" / "Application Support" / "Gradebook"
+    assert pu.app_home() == home / "Library" / "Application Support" / "Duely"
     assert pu.data_dir() == home / ".local" / "share" / "uark-grades"     # where grades.db already is
     assert pu.cache_dir() == home / ".cache" / "uark-grades"
 
 
-def test_paths_on_linux(monkeypatch):
+def test_paths_on_linux(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.delenv("GRADEBOOK_HOME", raising=False)
-    assert pu.app_home() == Path.home() / ".local" / "share" / "gradebook"
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    assert pu.app_home() == tmp_path / ".local" / "share" / "duely"
+
+
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
+def test_renamed_from_gradebook_old_folder_is_used_then_moved_once(monkeypatch, tmp_path, platform):
+    """Renamed 2026-11-28: an install under the old name keeps working, then moves once."""
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.delenv("GRADEBOOK_HOME", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+    old = pu.legacy_home()
+    (old / "versions").mkdir(parents=True)
+    (old / "current.txt").write_text("1.1.0\n")
+    assert pu.app_home() == old, "until it moves, the old install is found where it is"
+    assert pu.migrate_legacy_home() is True
+    new = pu.app_home()
+    assert new.name == "Duely" and (new / "current.txt").read_text() == "1.1.0\n" and not old.exists()
+    assert pu.migrate_legacy_home() is False, "only once"
+    old.mkdir()                                     # a stray old folder never overwrites the new one
+    assert pu.migrate_legacy_home() is False and pu.app_home() == new
 
 
 @pytest.mark.parametrize("platform", ["darwin", "win32", "linux"])
@@ -186,7 +207,7 @@ FAKE_SERVER = """import argparse, http.server
 ap = argparse.ArgumentParser(); ap.add_argument("--port", type=int); a = ap.parse_args()
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        self.send_response(200); self.end_headers(); self.wfile.write(b"<title>Gradebook</title>")
+        self.send_response(200); self.end_headers(); self.wfile.write(b"<title>Duely</title>")
     def log_message(self, *a): pass
 http.server.HTTPServer(("127.0.0.1", a.port), H).serve_forever()
 """

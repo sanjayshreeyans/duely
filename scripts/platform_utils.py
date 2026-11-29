@@ -1,11 +1,11 @@
-"""Where Gradebook keeps things, and the few OS calls that differ between macOS and Windows.
+"""Where Duely keeps things, and the few OS calls that differ between macOS and Windows.
 
 Everything platform-specific lives here so the rest of the code never branches on the OS.
 
 Folders (GRADEBOOK_HOME overrides all of them):
   app_home()   installed releases (the updater's versions/, current.txt, run.py)
-               macOS   ~/Library/Application Support/Gradebook
-               Windows %LOCALAPPDATA%\\Gradebook
+               macOS   ~/Library/Application Support/Duely
+               Windows %LOCALAPPDATA%\\Duely
                Linux   ~/.local/share/gradebook
   data_dir()   the history database and fixtures
   cache_dir()  the last fetched Blackboard data and the fetch lock
@@ -36,15 +36,43 @@ def _local_appdata() -> Path:
     return Path(v) if v else Path.home() / "AppData" / "Local"
 
 
+def _home_for(name: str) -> Path:
+    if is_windows():
+        return _local_appdata() / name
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / name
+    return Path.home() / ".local" / "share" / name.lower()
+
+
+def legacy_home() -> Path:
+    """Where the app lived before it was renamed from Gradebook to Duely (2026-11-28)."""
+    return _home_for("Gradebook")
+
+
 def app_home() -> Path:
-    """Where installed releases live."""
+    """Where installed releases live. Until migrate_legacy_home() has run, an install made
+    under the old name is still found where it is, so nothing breaks in between."""
     if (h := _home_override()) is not None:
         return h
-    if is_windows():
-        return _local_appdata() / "Gradebook"
-    if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "Gradebook"
-    return Path.home() / ".local" / "share" / "gradebook"
+    new, old = _home_for("Duely"), legacy_home()
+    if not new.exists() and old.is_dir():
+        return old
+    return new
+
+
+def migrate_legacy_home() -> bool:
+    """Move the old Gradebook folder to the Duely one, once. Run only before the server
+    starts (the launchers and run.py do). True when it moved something."""
+    if _home_override() is not None:
+        return False
+    new, old = _home_for("Duely"), legacy_home()
+    if new.exists() or not old.is_dir():
+        return False
+    try:
+        old.rename(new)
+        return True
+    except OSError:
+        return False                           # in use or no permission: keep using the old one
 
 
 def data_dir() -> Path:
@@ -52,7 +80,7 @@ def data_dir() -> Path:
     if (h := _home_override()) is not None:
         return h / "data"
     if is_windows():
-        return _local_appdata() / "Gradebook" / "data"
+        return app_home() / "data"
     return Path.home() / ".local" / "share" / "uark-grades"
 
 
@@ -61,7 +89,7 @@ def cache_dir() -> Path:
     if (h := _home_override()) is not None:
         return h / "cache"
     if is_windows():
-        return _local_appdata() / "Gradebook" / "cache"
+        return app_home() / "cache"
     return Path.home() / ".cache" / "uark-grades"
 
 

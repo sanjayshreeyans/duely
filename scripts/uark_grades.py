@@ -180,7 +180,7 @@ def profile_cookies() -> str:
     header = browser_auth.cookie_header(launch=False)
     if not header:
         sys.exit("Blackboard says you are signed out.\n"
-                 "Sign in in the Gradebook browser window, then run this again.")
+                 "Sign in in the Duely browser window, then run this again.")
     return header
 
 

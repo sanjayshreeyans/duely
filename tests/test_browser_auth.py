@@ -107,13 +107,14 @@ def test_no_browser_and_override(monkeypatch):
     assert ba.find_browser() == ("custom", "/opt/mybrowser")
 
 
-def test_app_home_per_platform(monkeypatch):
+def test_app_home_per_platform(monkeypatch, tmp_path):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.delenv("GRADEBOOK_HOME")
     monkeypatch.setattr(ba.sys, "platform", "darwin")
-    assert ba.app_home() == Path.home() / "Library/Application Support/Gradebook"
+    assert ba.app_home() == Path.home() / "Library/Application Support/Duely"
     monkeypatch.setattr(ba.sys, "platform", "win32")
     monkeypatch.setenv("LOCALAPPDATA", "/fake/Local")
-    assert ba.app_home() == Path("/fake/Local/Gradebook")
+    assert ba.app_home() == Path("/fake/Local/Duely")
     monkeypatch.setenv("GRADEBOOK_HOME", "/elsewhere")
     assert ba.profile_dir() == Path("/elsewhere/browser-profile")
 

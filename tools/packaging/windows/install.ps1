@@ -1,16 +1,16 @@
 <#
 .SYNOPSIS
-  Install Gradebook for the current Windows user (no admin rights needed).
+  Install Duely for the current Windows user (no admin rights needed).
 
 .DESCRIPTION
   Copies a uv.exe you already have (checked against its published SHA-256), installs an
-  unpacked release into %LOCALAPPDATA%\Gradebook the same way updater.py lays it out
+  unpacked release into %LOCALAPPDATA%\Duely the same way updater.py lays it out
   (versions\<v>\, current.txt, run.py), copies the launchers and makes a Start Menu shortcut.
   Nothing is downloaded. Re-running it updates uv and the launchers; it never replaces an
   installed version (the signed updater does that).
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File install.ps1 -UvExe C:\dl\uv.exe -UvSha256 <hex> -Release C:\dl\gradebook-1.0
+  powershell -ExecutionPolicy Bypass -File install.ps1 -UvExe C:\dl\uv.exe -UvSha256 <hex> -Release C:\dl\duely-1.0
 #>
 param(
   [Parameter(Mandatory = $true)] [string] $UvExe,
@@ -20,7 +20,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
-$GbHome = if ($env:GRADEBOOK_HOME) { $env:GRADEBOOK_HOME } else { Join-Path $env:LOCALAPPDATA "Gradebook" }
+$GbHome = if ($env:GRADEBOOK_HOME) { $env:GRADEBOOK_HOME } else { Join-Path $env:LOCALAPPDATA "Duely" }
 $Bin = Join-Path $GbHome "bin"
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 
@@ -46,7 +46,7 @@ function Write-Atomic([string] $Path, [string] $Text) {
 }
 
 Copy-Item -LiteralPath $UvExe -Destination (Join-Path $Bin "uv.exe") -Force
-Copy-Item -LiteralPath (Join-Path $Here "Gradebook.cmd"), (Join-Path $Here "Gradebook.vbs") -Destination $Bin -Force
+Copy-Item -LiteralPath (Join-Path $Here "Duely.cmd"), (Join-Path $Here "Duely.vbs") -Destination $Bin -Force
 
 # 3. First install only: lay the release out like updater.py does.
 if (-not (Test-Path -LiteralPath (Join-Path $GbHome "current.txt"))) {
@@ -63,9 +63,9 @@ if (-not (Test-Path -LiteralPath (Join-Path $GbHome "current.txt"))) {
   Copy-Item -LiteralPath (Join-Path $final "scripts\run.py") -Destination (Join-Path $GbHome "run.py.$PID.tmp") -Force
   Move-Item -LiteralPath (Join-Path $GbHome "run.py.$PID.tmp") -Destination (Join-Path $GbHome "run.py") -Force
   Write-Atomic (Join-Path $GbHome "current.txt") "$Version`n"
-  Write-Host "Installed Gradebook $Version in $GbHome"
+  Write-Host "Installed Duely $Version in $GbHome"
 } else {
-  Write-Host "Gradebook is already installed in $GbHome; left the installed version alone."
+  Write-Host "Duely is already installed in $GbHome; left the installed version alone."
 }
 
 if ($Weights) {
@@ -73,14 +73,14 @@ if ($Weights) {
   Write-Atomic (Join-Path $GbHome "weights.txt") ((Resolve-Path -LiteralPath $Weights).Path + "`n")
 }
 
-# 4. Start Menu shortcut: wscript runs the .vbs, which starts Gradebook.cmd with no console.
+# 4. Start Menu shortcut: wscript runs the .vbs, which starts Duely.cmd with no console.
 $programs = [Environment]::GetFolderPath("Programs")
-$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $programs "Gradebook.lnk"))
+$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $programs "Duely.lnk"))
 $lnk.TargetPath = Join-Path $env:WINDIR "System32\wscript.exe"
-$lnk.Arguments = '"' + (Join-Path $Bin "Gradebook.vbs") + '"'
+$lnk.Arguments = '"' + (Join-Path $Bin "Duely.vbs") + '"'
 $lnk.WorkingDirectory = $GbHome
 $icon = Join-Path $GbHome "versions\$Version\assets\app_icon.ico"
 if (Test-Path -LiteralPath $icon) { $lnk.IconLocation = $icon }
-$lnk.Description = "Gradebook: your grades, weighted by the syllabus"
+$lnk.Description = "Duely: your grades, weighted by the syllabus"
 $lnk.Save()
-Write-Host "Start Menu shortcut: $(Join-Path $programs 'Gradebook.lnk')"
+Write-Host "Start Menu shortcut: $(Join-Path $programs 'Duely.lnk')"

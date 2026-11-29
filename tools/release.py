@@ -1,8 +1,8 @@
-"""Build and sign a Gradebook release. Publisher-only: this file never ships to users.
+"""Build and sign a Duely release. Publisher-only: this file never ships to users.
 
     uv run --with pycryptodome --with pytest --with freezegun python tools/release.py keygen
     uv run --with pycryptodome --with pytest --with freezegun python tools/release.py build 1.0.1 \
-        --base-url https://updates.example.com/gradebook --out dist/
+        --base-url https://updates.example.com/duely --out dist/
 
 What `build` guarantees before anything is signed:
   * The git tree is clean, so the release is exactly a commit you can look up later.
@@ -16,7 +16,7 @@ What `build` guarantees before anything is signed:
     (~/.config/gradebook-release/blocklist.txt, created by keygen: your username, home
     path, git name and email). The build fails if any appears.
 
-Output in --out: gradebook-<version>.zip and manifest.json (Ed25519-signed). Upload both
+Output in --out: duely-<version>.zip and manifest.json (Ed25519-signed). Upload both
 to the update host; installed apps fetch manifest.json from there.
 
 The private key lives in ~/.config/gradebook-release/ed25519.key (0600) and is never in
@@ -159,9 +159,9 @@ def build(version: str, base_url: str, out: Path, compiled: bool, notes: str, sk
         if r.returncode:
             sys.exit("refusing to release: tests failed")
     data = build_zip(version, compiled, blocked_words(), feed)
-    name = f"gradebook-{version}.zip"
+    name = f"duely-{version}.zip"
     manifest = {
-        "app": "gradebook", "version": version, "channel": "stable",
+        "app": "duely", "version": version, "channel": "stable",
         "url": f"{base_url.rstrip('/')}/{name}", "sha256": hashlib.sha256(data).hexdigest(),
         "size": len(data), "commit": git("rev-parse", "--short", "HEAD").strip(),
         "published": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -180,7 +180,7 @@ def install_local(out: Path) -> None:
 
     Goes through updater.install, so it gets exactly the checks a customer's update gets:
     signature, checksum, safe unzip, test-start, then the switch. A running app shows its
-    "Gradebook was updated" banner afterwards.
+    "Duely was updated" banner afterwards.
     """
     if sys.version_info[:2] != tuple(int(x) for x in PYTHON_PIN.split(".")):
         # the test-start must run the same Python the app runs, or compiled releases fail it
@@ -197,7 +197,7 @@ def install_local(out: Path) -> None:
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="Build and sign a Gradebook release.")
+    ap = argparse.ArgumentParser(description="Build and sign a Duely release.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("keygen")
     b = sub.add_parser("build")
@@ -210,7 +210,7 @@ if __name__ == "__main__":
     b.add_argument("--compiled", action="store_true", help="ship bytecode only, not readable source")
     b.add_argument("--notes", default="")
     b.add_argument("--skip-tests", action="store_true", help="only for the release tool's own tests")
-    i = sub.add_parser("install", help="install the release in --out into this computer's Gradebook")
+    i = sub.add_parser("install", help="install the release in --out into this computer's Duely")
     i.add_argument("--out", type=Path, default=REPO / "dist")
     a = ap.parse_args()
     if a.cmd == "keygen":
@@ -230,7 +230,7 @@ if __name__ == "__main__":
         build(a.version, base, a.out, a.compiled, a.notes, a.skip_tests, feed)
         if a.github:
             print("\nTo publish it (nothing has been uploaded):")
-            print(f"  gh release create v{a.version} {a.out}/gradebook-{a.version}.zip {a.out}/manifest.json "
-                  f"--repo {a.github} --title 'Gradebook {a.version}' --notes {json.dumps(a.notes or 'Updates and fixes')} --latest")
+            print(f"  gh release create v{a.version} {a.out}/duely-{a.version}.zip {a.out}/manifest.json "
+                  f"--repo {a.github} --title 'Duely {a.version}' --notes {json.dumps(a.notes or 'Updates and fixes')} --latest")
             print("Installs pick it up within 6 h and install it by themselves once it is 24 h old.")
             print(f"To pull a bad release in that day:  gh release delete v{a.version} --repo {a.github} --cleanup-tag")

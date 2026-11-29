@@ -1,4 +1,4 @@
-"""Over-the-air updates for the installed Gradebook app.
+"""Over-the-air updates for the installed Duely app.
 
 How an update reaches a user, and why each step exists:
 
@@ -17,8 +17,8 @@ How an update reaches a user, and why each step exists:
      previous.txt keeps the old one, so `rollback` is instant. Older versions are pruned.
      Pointer files, not symlinks: Windows only lets admins (or Developer Mode) make symlinks.
 
-Layout (platform_utils.app_home(): GRADEBOOK_HOME, else ~/Library/Application Support/Gradebook
-on macOS, %LOCALAPPDATA%\\Gradebook on Windows):
+Layout (platform_utils.app_home(): GRADEBOOK_HOME, else ~/Library/Application Support/Duely
+on macOS, %LOCALAPPDATA%\\Duely on Windows):
   versions/<v>/      unpacked releases (scripts/, assets/, VERSION)
   current.txt        "<v>": the version run.py starts
   previous.txt       "<v>": one step back
@@ -146,13 +146,13 @@ def verify_manifest(manifest: dict, public_key_hex: str = PUBLIC_KEY_HEX) -> Non
     for field in ("app", "version", "url", "sha256", "signature"):
         if not manifest.get(field):
             raise UpdateError(f"manifest is missing {field}")
-    if manifest["app"] != "gradebook":
+    if manifest["app"] not in ("duely", "gradebook"):     # "gradebook": releases made before the rename
         raise UpdateError("manifest is for a different app")
     try:
         key = eddsa.import_public_key(bytes.fromhex(public_key_hex))
         eddsa.new(key, "rfc8032").verify(canonical(manifest), bytes.fromhex(manifest["signature"]))
     except (ValueError, TypeError):
-        raise UpdateError("signature check failed: this update was not published by Gradebook") from None
+        raise UpdateError("signature check failed: this update was not published by Duely") from None
 
 
 # ---------------------------------------------------------------- network
@@ -168,7 +168,7 @@ def _allowed_url(url: str) -> bool:
 def _fetch(url: str, limit: int) -> bytes:
     if not _allowed_url(url):
         raise UpdateError(f"refusing non-HTTPS update URL: {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "Gradebook-updater"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Duely-updater"})
     with urllib.request.urlopen(req, timeout=TIMEOUT_S) as r:
         data = r.read(limit + 1)
     if len(data) > limit:
@@ -237,7 +237,7 @@ def health_check(version_dir: Path, timeout_s: int = 45) -> None:
                     raise UpdateError(f"new version crashed on start: {err.strip()}")
                 try:
                     with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=3) as r:
-                        if r.status == 200 and b"Gradebook" in r.read(4096 * 4):
+                        if r.status == 200 and b"Duely" in r.read(4096 * 4):
                             return
                 except OSError:
                     pass

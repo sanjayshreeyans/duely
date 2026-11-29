@@ -1,13 +1,19 @@
 @echo off
-rem Gradebook launcher for Windows. Normally started hidden by Gradebook.vbs (Start Menu).
+rem Duely launcher for Windows. Normally started hidden by Duely.vbs (Start Menu).
 rem Runs <home>\run.py with the bundled uv on a pinned Python, opens the default browser;
 rem the server stops itself a few seconds after the last dashboard tab closes (APP_AUTOQUIT=1).
 setlocal EnableExtensions
 set "PY_VERSION=3.13.13"
 set "PORT=8787"
-if defined GRADEBOOK_HOME (set "GB_HOME=%GRADEBOOK_HOME%") else (set "GB_HOME=%LOCALAPPDATA%\Gradebook")
+if defined GRADEBOOK_HOME (set "GB_HOME=%GRADEBOOK_HOME%") else (set "GB_HOME=%LOCALAPPDATA%\Duely")
 set "UV=%GB_HOME%\bin\uv.exe"
 set "URL=http://127.0.0.1:%PORT%"
+rem Renamed from Gradebook: move the old folder once, before anything is created here and
+rem never while a server started from the old folder is still running.
+if not defined GRADEBOOK_HOME if not exist "%GB_HOME%" if exist "%LOCALAPPDATA%\Gradebook\current.txt" (
+  curl.exe -fsS -m 2 "%URL%/api/hello" >nul 2>&1
+  if errorlevel 1 move "%LOCALAPPDATA%\Gradebook" "%GB_HOME%" >nul
+)
 if not exist "%GB_HOME%\logs" mkdir "%GB_HOME%\logs"
 set "LOG=%GB_HOME%\logs\launcher.log"
 
@@ -16,7 +22,7 @@ if not exist "%UV%" (
   exit /b 1
 )
 if not exist "%GB_HOME%\current.txt" (
-  echo %DATE% %TIME% Gradebook is not installed in %GB_HOME%: run install.ps1>>"%LOG%"
+  echo %DATE% %TIME% Duely is not installed in %GB_HOME%: run install.ps1>>"%LOG%"
   exit /b 1
 )
 

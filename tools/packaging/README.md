@@ -1,12 +1,12 @@
-# Packaging Gradebook for macOS and Windows
+# Packaging Duely for macOS and Windows
 
 These launchers are written but have not been run as packaged apps yet. Nothing here
 downloads anything: every binary is supplied by the person building or installing.
 
 ## What every launcher does
 
-1. Finds `<home>`: `GRADEBOOK_HOME`, else `~/Library/Application Support/Gradebook` (macOS)
-   or `%LOCALAPPDATA%\Gradebook` (Windows). Same rule as `scripts/platform_utils.app_home()`.
+1. Finds `<home>`: `GRADEBOOK_HOME`, else `~/Library/Application Support/Duely` (macOS)
+   or `%LOCALAPPDATA%\Duely` (Windows). Same rule as `scripts/platform_utils.app_home()`.
 2. If a dashboard already answers on `127.0.0.1:8787`, it only opens the page.
 3. Otherwise it runs `uv run --python <pinned> <home>/run.py --port 8787 --open` with
    `APP_AUTOQUIT=1`. `--open` opens the default browser. The server stops itself a few
@@ -15,7 +15,7 @@ downloads anything: every binary is supplied by the person building or installin
    `uark_weights.json`). Otherwise the server searches from `<home>`.
 5. Output goes to `<home>/logs/launcher.log`.
 
-The pinned Python is `3.13.13`, set in `build_macos_app.sh` and `windows/Gradebook.cmd`.
+The pinned Python is `3.13.13`, set in `build_macos_app.sh` and `windows/Duely.cmd`.
 Change it in both places at once. uv installs that Python the first time if it is missing.
 
 ## On-disk layout (written by `scripts/updater.py`)
@@ -25,7 +25,7 @@ Change it in both places at once. uv installs that Python the first time if it i
 <home>/current.txt     one line, "<v>": the version run.py starts
 <home>/previous.txt    one line: the version `updater.py rollback` goes back to
 <home>/run.py          stable entry point, copied from the release's scripts/run.py
-<home>/bin/            Windows only: uv.exe, Gradebook.cmd, Gradebook.vbs
+<home>/bin/            Windows only: uv.exe, Duely.cmd, Duely.vbs
 <home>/weights.txt     optional: path to uark_weights.json
 ```
 
@@ -39,22 +39,22 @@ create symlinks. The grade data does not live here on macOS: it stays in
 tools/packaging/build_macos_app.sh --uv "$(command -v uv)" --release /path/to/unpacked-release --out dist
 ```
 
-The script copies the given `uv` binary into `Gradebook.app/Contents/Resources/uv`. On the
+The script copies the given `uv` binary into `Duely.app/Contents/Resources/uv`. On the
 first launch it copies the bundled release into `<home>` if `<home>/current.txt` does not
 exist yet. After that, only the signed updater changes `<home>`. The bundle gets an ad-hoc
 signature. To give it to someone else, sign and notarize it with a Developer ID.
 
 ## Windows: `windows/`
 
-- `Gradebook.cmd`: the launcher (steps 1 to 5 above).
-- `Gradebook.vbs`: starts `Gradebook.cmd` with no console window. The Start Menu shortcut
-  points at `wscript.exe "<home>\bin\Gradebook.vbs"`.
+- `Duely.cmd`: the launcher (steps 1 to 5 above).
+- `Duely.vbs`: starts `Duely.cmd` with no console window. The Start Menu shortcut
+  points at `wscript.exe "<home>\bin\Duely.vbs"`.
 - `install.ps1`: checks uv.exe against its checksum, installs the release on the first
   run, copies the launchers to `<home>\bin`, and creates the Start Menu shortcut. It needs
   no admin rights.
 
 ```
-powershell -ExecutionPolicy Bypass -File install.ps1 -UvExe C:\dl\uv.exe -UvSha256 <hex> -Release C:\dl\gradebook-1.0 [-Weights C:\path\uark_weights.json]
+powershell -ExecutionPolicy Bypass -File install.ps1 -UvExe C:\dl\uv.exe -UvSha256 <hex> -Release C:\dl\duely-1.0 [-Weights C:\path\uark_weights.json]
 ```
 
 ### Getting uv.exe (pinned version and published checksum)
@@ -81,7 +81,7 @@ To move to a newer uv, repeat these steps and update this section.
 - `VERSION`: one line, digits and dots only (for example `1.4` or `2026.11.28`). It must
   equal the manifest's `version`.
 - `scripts/dashboard_server.py`: the update is test-started from this file on a spare port.
-  It must serve a page that contains "Gradebook".
+  It must serve a page that contains "Duely".
 - `scripts/run.py`: copied to `<home>/run.py` on install. Its PEP 723 dependency list must
   cover everything the server imports, because `uv run` reads the list from `run.py`.
 - `scripts/platform_utils.py`, plus the other `scripts/*.py` and `dashboard.html`.
@@ -92,7 +92,7 @@ The zip must not contain symlinks, absolute paths, `..`, backslashes or `:` in e
 
 ## Not tested
 
-None of this has run on Windows. The untested parts are `Gradebook.cmd`, `Gradebook.vbs`,
+None of this has run on Windows. The untested parts are `Duely.cmd`, `Duely.vbs`,
 `install.ps1`, the shortcut, the `msvcrt` lock, the `GetProcessMemoryInfo` call,
 `tasklist`, the `os.replace` retry loop, and `/api/restart` through `os.execv` (Windows
 emulates `execv`: it starts a new process and the old one exits). The macOS `.app` has

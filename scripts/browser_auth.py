@@ -70,14 +70,8 @@ def app_home() -> Path:
 
     GRADEBOOK_HOME wins; otherwise the platform's usual place for per-user app data.
     """
-    if os.environ.get("GRADEBOOK_HOME"):
-        return Path(os.environ["GRADEBOOK_HOME"]).expanduser()
-    if sys.platform == "win32":
-        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-        return Path(base) / "Gradebook"
-    if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "Gradebook"
-    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "gradebook"
+    import platform_utils                      # one answer for every module, incl. the old-name fallback
+    return platform_utils.app_home()
 
 
 def profile_dir() -> Path:
@@ -571,7 +565,7 @@ def confirmed(header: str) -> bool:
     import urllib.request
     req = urllib.request.Request(f"https://{HOST}/learn/api/v1/users/me",
                                  headers={"Cookie": header, "Accept": "application/json",
-                                          "User-Agent": "Gradebook (sign-in check)"})
+                                          "User-Agent": "Duely (sign-in check)"})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.status == 200
